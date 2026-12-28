@@ -62,6 +62,56 @@
     </div>
   </div>
 
+  <!-- Modal / Bottom Sheet: Quick Term Explanation -->
+  <div id="modalTerm" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+    <div class="glass w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-3 shadow-2xl border-cyan-400/30 safe-pb">
+      <div class="w-10 h-1 rounded-full bg-white/20 mx-auto sm:hidden -mt-1 mb-2"></div>
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="termCategory" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 mb-1">Thuật ngữ</span>
+          <h3 id="termTitle" class="text-base sm:text-lg font-extrabold text-white">--</h3>
+        </div>
+        <button class="close-modal p-1.5 rounded-lg hover:bg-white/10 text-slate-400 shrink-0" data-close="modalTerm">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p id="termShort" class="text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2"></p>
+      <p id="termDetail" class="text-xs leading-relaxed text-slate-200 whitespace-pre-line"></p>
+      <div id="termExampleBox" class="rounded-xl bg-slate-950/60 border border-white/10 p-3 text-xs text-slate-300 space-y-1">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Ví dụ dễ hiểu</div>
+        <div id="termExample"></div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnOpenGlossaryFromTerm" class="text-xs font-semibold text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Xem toàn bộ từ điển
+        </button>
+        <button class="close-modal px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold" data-close="modalTerm">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Full Stock Glossary -->
+  <div id="modalGlossary" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm sm:p-4">
+    <div class="glass w-full sm:max-w-lg max-h-[86vh] flex flex-col rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden safe-pb">
+      <div class="p-4 border-b border-white/10 space-y-3 shrink-0">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="book-open" class="w-4 h-4 text-cyan-400"></i>
+            Từ điển thuật ngữ chứng khoán
+          </h3>
+          <button class="close-modal p-1.5 rounded-lg hover:bg-white/10 text-slate-400" data-close="modalGlossary">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="glossarySearchInput" type="text" placeholder="Tìm nhanh (VD: RSI, MA20, hỗ trợ, quá mua...)" class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+      <div id="glossaryList" class="p-3 sm:p-4 space-y-2 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -121,6 +171,16 @@
     @media (min-width: 1024px) {
       .safe-main-pb { padding-bottom: 2rem; }
     }
+    .term-tap {
+      text-decoration: underline dotted rgba(56, 189, 248, 0.55);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .term-tap:hover, .term-tap:active {
+      color: #67E8F9;
+      text-decoration-color: #22D3EE;
+    }
     .mobile-hidden { display: none; }
     @media (min-width: 1024px) {
       .mobile-hidden { display: block !important; }
@@ -172,6 +232,9 @@
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Thêm mã</span>
         </button>
+        <button id="btnOpenGlossary" title="Từ điển thuật ngữ chứng khoán" aria-label="Từ điển" class="p-2 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 text-cyan-300 transition active:scale-95">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+        </button>
         <button id="btnOpenSettings" aria-label="Cài đặt" class="p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-slate-200 transition active:scale-95">
           <i data-lucide="settings" class="w-4 h-4"></i>
         </button>
@@ -208,7 +271,7 @@
               Watchlist theo dõi
               <span id="watchlistCount" class="text-[11px] font-semibold text-slate-400 ml-1">0</span>
             </h2>
-            <span class="text-[11px] text-slate-400">Điểm TA 0–100</span>
+            <button type="button" data-term="ta_score" class="term-tap text-[11px] text-slate-300">Điểm TA 0–100 ?</button>
           </div>
 
           <!-- Search -->
@@ -240,8 +303,8 @@
             <div class="space-y-1.5 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <h2 id="detailSymbol" class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums">--</h2>
-                <span id="detailExchange" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/10 text-slate-200">--</span>
-                <span id="detailSignalBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold">--</span>
+                <button type="button" id="detailExchange" data-term="exchange" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">--</button>
+                <button type="button" id="detailSignalBadge" data-term="status_signal" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer">--</button>
               </div>
               <p id="detailName" class="text-xs sm:text-sm text-slate-400">--</p>
 
@@ -264,7 +327,7 @@
                 </div>
               </div>
               <div>
-                <div class="text-[11px] text-slate-400 font-medium">Điểm sức mạnh</div>
+                <button type="button" data-term="ta_score" class="term-tap text-[11px] text-slate-300 font-medium text-left">Điểm sức mạnh ?</button>
                 <div id="detailScoreLabel" class="text-sm font-bold text-emerald-400">--</div>
                 <div id="detailTrendShort" class="text-[11px] text-slate-300 mt-0.5">--</div>
               </div>
@@ -275,19 +338,19 @@
           <div class="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2 text-xs">
               <div>
-                <span class="text-slate-400 block text-[10px]">Mở cửa</span>
+                <button type="button" data-term="open_price" class="term-tap text-slate-300 block text-[10px] text-left">Mở cửa</button>
                 <span id="statOpen" class="font-semibold tabular-nums">--</span>
               </div>
               <div>
-                <span class="text-slate-400 block text-[10px]">Cao / Thấp</span>
+                <button type="button" data-term="high_low" class="term-tap text-slate-300 block text-[10px] text-left">Cao / Thấp</button>
                 <span id="statHighLow" class="font-semibold tabular-nums">--</span>
               </div>
               <div>
-                <span class="text-slate-400 block text-[10px]">Khối lượng</span>
+                <button type="button" data-term="volume" class="term-tap text-slate-300 block text-[10px] text-left">Khối lượng</button>
                 <span id="statVol" class="font-semibold tabular-nums">--</span>
               </div>
               <div>
-                <span class="text-slate-400 block text-[10px]">KL / TB20</span>
+                <button type="button" data-term="vol_ratio" class="term-tap text-slate-300 block text-[10px] text-left">KL / TB20</button>
                 <span id="statVolRatio" class="font-semibold tabular-nums">--</span>
               </div>
             </div>
@@ -323,6 +386,10 @@
               <button data-overlay="sr" class="ov-btn px-2 py-1 rounded-lg text-[11px] font-semibold border border-purple-400/50 bg-purple-400/15 text-purple-300">S/R</button>
               <button data-overlay="vol" class="ov-btn px-2 py-1 rounded-lg text-[11px] font-semibold border border-emerald-400/50 bg-emerald-400/15 text-emerald-300">Vol</button>
             </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+            <span>Mẹo: bấm vào <button type="button" data-term="ma20" class="term-tap">MA20</button>, <button type="button" data-term="ma50" class="term-tap">MA50</button>, <button type="button" data-term="bb" class="term-tap">BB</button>, <button type="button" data-term="sr" class="term-tap">S/R</button>, <button type="button" data-term="volume" class="term-tap">Vol</button> hoặc bất kỳ thuật ngữ có gạch chấm để xem giải thích.</span>
           </div>
 
           <!-- Crosshair legend readout -->
@@ -398,11 +465,11 @@
           <div id="tab-alerts" class="tab-panel hidden p-4 space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Giá mục tiêu quan sát</label>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1"><button type="button" data-term="target_price" class="term-tap">Giá mục tiêu quan sát</button></label>
                 <input id="inputTarget" type="number" step="0.05" placeholder="VD: 145.0" class="w-full px-3 py-2 rounded-xl bg-slate-950/60 border border-white/10 text-xs text-white tabular-nums focus:outline-none focus:border-emerald-400/60" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Ngưỡng cảnh báo hỗ trợ / cắt lỗ</label>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1"><button type="button" data-term="stop_loss" class="term-tap">Ngưỡng cảnh báo hỗ trợ / cắt lỗ</button></label>
                 <input id="inputStop" type="number" step="0.05" placeholder="VD: 122.0" class="w-full px-3 py-2 rounded-xl bg-slate-950/60 border border-white/10 text-xs text-white tabular-nums focus:outline-none focus:border-rose-400/60" />
               </div>
             </div>
@@ -1038,48 +1105,56 @@
       // Indicators Grid
       const indCards = [
         {
+          term: 'rsi',
           name: 'RSI (14)',
           val: a.rsi.toFixed(1),
           badge: a.rsi >= 70 ? ['Quá mua', 'purple'] : a.rsi <= 30 ? ['Quá bán', 'cyan'] : a.rsi >= 52 ? ['Khỏe', 'emerald'] : ['Trung tính', 'amber'],
           desc: a.rsi >= 70 ? 'Dễ rung lắc ngắn hạn.' : a.rsi <= 30 ? 'Canh tín hiệu hồi kỹ thuật.' : 'Động lượng ổn định trong biên.'
         },
         {
+          term: 'macd',
           name: 'MACD Hist',
           val: (a.macdHist >= 0 ? '+' : '') + a.macdHist.toFixed(2),
           badge: a.macdHist >= 0 ? ['Dương', 'emerald'] : ['Âm', 'rose'],
           desc: a.macdHist >= 0 ? 'Xung lực tăng đang mở rộng.' : 'Xung lực giảm còn hiện diện.'
         },
         {
+          term: 'ma20',
           name: 'MA20',
           val: fmtPrice(a.ma20, ticker.isIndex),
           badge: a.last.c >= (a.ma20 || 0) ? ['Trên MA20', 'emerald'] : ['Dưới MA20', 'rose'],
           desc: a.last.c >= (a.ma20 || 0) ? 'Hỗ trợ động ngắn hạn.' : 'Kháng cự ngắn hạn cần vượt.'
         },
         {
+          term: 'ma50',
           name: 'MA50',
           val: fmtPrice(a.ma50, ticker.isIndex),
           badge: a.last.c >= (a.ma50 || 0) ? ['Trên MA50', 'emerald'] : ['Dưới MA50', 'rose'],
           desc: a.last.c >= (a.ma50 || 0) ? 'Xu hướng trung hạn giữ vững.' : 'Cần tích lũy lại trung hạn.'
         },
         {
+          term: 'bb',
           name: 'Bollinger (20,2)',
           val: `${fmtPrice(a.bbLower, ticker.isIndex)}–${fmtPrice(a.bbUpper, ticker.isIndex)}`,
           badge: a.last.c > a.bbUpper ? ['Phá trên', 'purple'] : a.last.c < a.bbLower ? ['Chạm dưới', 'cyan'] : ['Trong dải', 'amber'],
           desc: 'Đo độ biến động quanh MA20.'
         },
         {
+          term: 'vol_ratio',
           name: 'Volume / TB20',
           val: `${a.volRatio.toFixed(2)}x`,
           badge: a.volRatio >= 1.35 ? ['Bùng nổ', 'emerald'] : a.volRatio < 0.7 ? ['Cạn cung', 'cyan'] : ['Bình thường', 'amber'],
           desc: a.volRatio >= 1.35 ? 'Dòng tiền tham gia mạnh.' : 'Thanh khoản duy trì đều.'
         },
         {
+          term: 'atr',
           name: 'ATR (14)',
           val: a.atr ? a.atr.toFixed(2) : '--',
           badge: ['Biến động', 'cyan'],
           desc: 'Biên độ dao động TB/phiên.'
         },
         {
+          term: 'range_20',
           name: 'Biên 20 phiên',
           val: `${(((a.resistance - a.support) / Math.max(0.01, a.support)) * 100).toFixed(1)}%`,
           badge: ['Độ rộng', 'amber'],
@@ -1088,14 +1163,14 @@
       ];
 
       document.getElementById('indicatorsGrid').innerHTML = indCards.map(c => `
-        <div class="rounded-xl bg-slate-950/50 border border-white/10 p-3 flex flex-col justify-between gap-1.5">
-          <div class="flex items-center justify-between gap-1">
-            <span class="text-[11px] font-medium text-slate-400">${c.name}</span>
+        <button type="button" data-term="${c.term}" class="text-left rounded-xl bg-slate-950/50 hover:bg-slate-900/80 border border-white/10 hover:border-cyan-400/40 p-3 flex flex-col justify-between gap-1.5 transition active:scale-[0.99] cursor-pointer">
+          <div class="flex items-center justify-between gap-1 w-full">
+            <span class="term-tap text-[11px] font-medium text-slate-300">${c.name}</span>
             <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full ${badgeClasses(c.badge[1])}">${c.badge[0]}</span>
           </div>
           <div class="text-sm sm:text-base font-bold tabular-nums text-white">${c.val}</div>
-          <p class="text-[11px] text-slate-400 leading-snug">${c.desc}</p>
-        </div>
+          <p class="text-[11px] text-slate-400 leading-snug">${c.desc} <span class="text-cyan-400/80">• Chạm xem giải thích</span></p>
+        </button>
       `).join('');
 
       // Insights Tab
@@ -1107,14 +1182,14 @@
       const distSup = ((a.last.c - a.support) / Math.max(0.01, a.last.c) * 100).toFixed(1);
       const distRes = ((a.resistance - a.last.c) / Math.max(0.01, a.last.c) * 100).toFixed(1);
       document.getElementById('srSummary').innerHTML = `
-        <div class="flex justify-between items-center p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
-          <span class="text-rose-300 font-semibold">Kháng cự gần nhất</span>
+        <button type="button" data-term="resistance" class="w-full flex justify-between items-center p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 cursor-pointer text-left">
+          <span class="term-tap text-rose-300 font-semibold">Kháng cự gần nhất</span>
           <span class="font-bold tabular-nums text-white">${fmtPrice(a.resistance, ticker.isIndex)} <span class="text-[10px] text-rose-300">(+${distRes}%)</span></span>
-        </div>
-        <div class="flex justify-between items-center p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-          <span class="text-emerald-300 font-semibold">Hỗ trợ gần nhất</span>
+        </button>
+        <button type="button" data-term="support" class="w-full flex justify-between items-center p-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 cursor-pointer text-left">
+          <span class="term-tap text-emerald-300 font-semibold">Hỗ trợ gần nhất</span>
           <span class="font-bold tabular-nums text-white">${fmtPrice(a.support, ticker.isIndex)} <span class="text-[10px] text-emerald-300">(-${distSup}%)</span></span>
-        </div>
+        </button>
         <div class="text-[11px] text-slate-400 pt-1">
           Đóng vai trò tham khảo ngắn hạn dựa trên đỉnh/đáy 20 phiên gần nhất.
         </div>
@@ -1531,7 +1606,7 @@
     document.querySelectorAll('.close-modal').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
-    ['modalAdd', 'modalSettings', 'modalInstall'].forEach(id => {
+    ['modalAdd', 'modalSettings', 'modalInstall', 'modalTerm', 'modalGlossary'].forEach(id => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) closeModal(id);
       });
@@ -1744,6 +1819,216 @@
         }
       });
     }
+
+    // ==============================
+    // Stock Glossary (Tap-to-Explain)
+    // ==============================
+    const GLOSSARY = {
+      ta_score: {
+        cat: 'Đánh giá nhanh',
+        title: 'Điểm sức mạnh kỹ thuật (TA 0–100)',
+        short: 'Chấm điểm độ khỏe của biểu đồ từ 0 (rất yếu) đến 100 (rất mạnh).',
+        detail: 'Hệ thống tự cộng/trừ điểm dựa trên vị trí giá so với MA20, MA50, động lượng RSI, MACD Histogram và khối lượng so với TB20. Điểm cao giúp lọc nhanh mã đang có xu hướng tốt để nghiên cứu sâu hơn.',
+        example: 'Trên 70: xu hướng tăng khá khỏe · 45–60: đang đi ngang/tích lũy · Dưới 38: đang yếu, cần cẩn trọng.'
+      },
+      rsi: {
+        cat: 'Chỉ báo kỹ thuật',
+        title: 'RSI (14) — Chỉ số sức mạnh tương đối',
+        short: 'Đo xem cổ phiếu đang được mua quá nóng hay bị bán quá đà (thang 0–100).',
+        detail: 'RSI so sánh lực tăng và lực giảm trong 14 phiên gần nhất. Khi RSI vượt 70 gọi là “quá mua” (giá tăng nhanh, dễ rung lắc); khi dưới 30 gọi là “quá bán” (giá giảm sâu, dễ có nhịp hồi).',
+        example: 'RSI = 75 nghĩa là phe mua đang rất hưng phấn nhưng rủi ro điều chỉnh ngắn hạn cao hơn. RSI = 55–65 thường là đà tăng khỏe.'
+      },
+      macd: {
+        cat: 'Chỉ báo kỹ thuật',
+        title: 'MACD & MACD Histogram',
+        short: 'Đo tốc độ và hướng đi của xu hướng (lực tăng đang mạnh lên hay yếu đi).',
+        detail: 'MACD dựa trên chênh lệch hai đường trung bình động EMA12 và EMA26. Trong app, phần “MACD Hist” là khoảng cách giữa đường MACD và đường tín hiệu. Hist dương nghĩa là lực tăng đang mở rộng; Hist âm nghĩa là lực giảm còn chiếm ưu thế.',
+        example: 'Nếu MACD Hist đổi từ âm (-0.4) lên gần 0 rồi sang dương (+0.2), đó thường là tín hiệu sớm cho thấy đà giảm đã chững lại.'
+      },
+      ma20: {
+        cat: 'Đường trung bình',
+        title: 'MA20 — Trung bình giá 20 phiên (~1 tháng)',
+        short: 'Giá đóng cửa trung bình trong 20 phiên giao dịch gần nhất (đường màu vàng).',
+        detail: 'MA20 phản ánh xu hướng ngắn hạn. Khi giá nằm trên MA20, ngắn hạn đang tích cực và MA20 đóng vai trò hỗ trợ động. Ngược lại, giá dưới MA20 thường gặp áp lực bán mỗi khi hồi lên gần đường này.',
+        example: 'FPT có giá 130 và MA20 là 125 → ngắn hạn đang khỏe. Nếu giá giảm về 125 mà bật lên kèm volume tăng thì là tín hiệu giữ nền tốt.'
+      },
+      ma50: {
+        cat: 'Đường trung bình',
+        title: 'MA50 — Trung bình giá 50 phiên (~2,5 tháng)',
+        short: 'Giá đóng cửa trung bình trong 50 phiên gần nhất (đường màu xanh lơ).',
+        detail: 'MA50 đại diện cho xu hướng trung hạn. Nhà đầu tư thường ưu tiên theo dõi các mã nằm trên MA50 vì cấu trúc tăng bền hơn. Khi MA20 cắt lên MA50 gọi là “Golden Cross” (tín hiệu tích cực).',
+        example: 'Mã cổ phiếu giảm nhẹ về dưới MA20 nhưng vẫn giữ vững trên MA50 thường chỉ là nhịp chỉnh ngắn trong xu hướng trung hạn.'
+      },
+      bb: {
+        cat: 'Độ biến động',
+        title: 'Bollinger Bands (BB 20,2)',
+        short: 'Hai đường biên trên/dưới bao quanh MA20 để đo độ “co giãn” của giá.',
+        detail: 'Khi dải BB bóp hẹp lại nghĩa là giá đang nén chặt (sắp có biến động mạnh). Khi giá chạm hoặc vượt dải trên, cổ phiếu có thể hơi nóng trong ngắn hạn; chạm dải dưới đôi khi xuất hiện nhịp hồi kỹ thuật.',
+        example: 'Giá đi ngang lâu ngày khiến BB thắt nút cổ chai, sau đó đột ngột vượt dải trên kèm thanh khoản lớn thường là tín hiệu bứt phá.'
+      },
+      volume: {
+        cat: 'Dòng tiền',
+        title: 'Khối lượng (Volume / Vol)',
+        short: 'Tổng số lượng cổ phiếu được mua bán thành công trong phiên.',
+        detail: 'Giá là “lời nói”, còn khối lượng là “tiền thật”. Giá tăng đi kèm khối lượng cao thường đáng tin cậy hơn giá tăng với khối lượng lèo tèo. Trong biểu đồ, cột Vol xanh là phiên đóng cửa cao hơn mở cửa.',
+        example: 'Một phiên tăng +4% với khối lượng 15 triệu cổ phiếu (lớn hơn hẳn các phiên trước) cho thấy dòng tiền lớn đang tham gia rõ rệt.'
+      },
+      vol_ratio: {
+        cat: 'Dòng tiền',
+        title: 'KL / TB20 (Volume so với Trung bình 20 phiên)',
+        short: 'Cho biết thanh khoản hôm nay mạnh hay yếu gấp mấy lần ngày bình thường.',
+        detail: 'App lấy khối lượng phiên hiện tại chia cho khối lượng trung bình 20 phiên gần nhất. Trên 1.3x là thanh khoản cao (dòng tiền sôi động); dưới 0.7x là thanh khoản thấp (“cạn cung” nếu đi ngang, hoặc thiếu cầu nếu đang giảm).',
+        example: 'KL / TB20 = 1.80x nghĩa là hôm nay giao dịch nhộn nhịp hơn 80% so với trung bình 1 tháng.'
+      },
+      atr: {
+        cat: 'Độ biến động',
+        title: 'ATR (14) — Biên độ dao động trung bình',
+        short: 'Đo xem trung bình mỗi phiên cổ phiếu rung lắc mạnh bao nhiêu điểm/nghìn đồng.',
+        detail: 'ATR càng lớn thì cổ phiếu biến động càng mạnh (tiềm năng lãi nhanh hơn nhưng rủi ro rung lắc cũng cao hơn). Thường dùng để đặt mức dừng lỗ hợp lý, tránh đặt quá sát dễ bị quét lệnh.',
+        example: 'Cổ phiếu giá 100 có ATR = 2.5 nghĩa là bình thường 1 phiên nó có thể dao động quanh 2.5 nghìn đồng.'
+      },
+      range_20: {
+        cat: 'Vùng giá',
+        title: 'Biên độ 20 phiên',
+        short: 'Phần trăm chênh lệch giữa giá cao nhất và thấp nhất trong 20 phiên qua.',
+        detail: 'Giúp bạn ước lượng nhanh cổ phiếu đang “đi ngang chặt” hay “lên xuống thất thường”. Biên độ hẹp đi kèm thanh khoản giảm dần thường là trạng thái tích lũy nền.',
+        example: 'Biên 20 phiên = 8% cho thấy giá dao động khá êm; nếu = 28% nghĩa là mã đó đang chạy rất mạnh hoặc biến động gắt.'
+      },
+      sr: {
+        cat: 'Vùng giá',
+        title: 'Hỗ trợ (HT) & Kháng cự (KC) — S/R',
+        short: 'HT là “sàn đỡ giá” bên dưới, KC là “trần cản giá” bên trên.',
+        detail: 'Trong app, S/R được vẽ tự động bằng mức thấp nhất (Hỗ trợ) và cao nhất (Kháng cự) của 20 phiên gần nhất. Đường xanh lá nét đứt là Hỗ trợ, đường đỏ nét đứt là Kháng cự.',
+        example: 'Nếu giá tiến gần KC mà không vượt được thì dễ quay đầu chỉnh. Ngược lại, nếu bứt phá dứt khoát qua KC kèm Vol lớn, KC cũ có thể thành HT mới.'
+      },
+      support: {
+        cat: 'Vùng giá',
+        title: 'Hỗ trợ (Support / HT)',
+        short: 'Vùng giá phía dưới mà lực mua thường xuất hiện để đỡ giá không giảm thêm.',
+        detail: 'Nhiều người coi vùng hỗ trợ là mốc an toàn để quan sát phản ứng bật lại. Tuy nhiên nếu giá đóng cửa thủng hỗ trợ với khối lượng bán lớn, đó là cảnh báo xu hướng yếu đi.',
+        example: 'Giá về sát HT 25.0 hai lần đều bật lên → 25.0 là vùng đỡ giá đáng tin cậy.'
+      },
+      resistance: {
+        cat: 'Vùng giá',
+        title: 'Kháng cự (Resistance / KC)',
+        short: 'Vùng giá phía trên mà lực bán chốt lời thường tăng mạnh làm giá chững lại.',
+        detail: 'Khi mua mới sát ngay kháng cự, dư địa tăng ngắn hạn sẽ hẹp hơn trong khi rủi ro bị quay đầu cao hơn. Chờ vượt dứt khoát hoặc lùi về gần hỗ trợ thường an toàn hơn.',
+        example: 'Cổ phiếu giá 29.5 ngay sát KC 30.0 → nên quan sát xem nó có vượt 30.0 kèm Vol lớn hay không.'
+      },
+      open_price: {
+        cat: 'Dữ liệu phiên',
+        title: 'Giá Mở cửa (Open)',
+        short: 'Mức giá khớp lệnh đầu tiên khi bắt đầu phiên giao dịch.',
+        detail: 'So sánh giá Đóng cửa với Mở cửa sẽ biết màu nến: Đóng cửa ≥ Mở cửa là nến xanh (tăng trong phiên); Đóng cửa < Mở cửa là nến đỏ (giảm trong phiên).',
+        example: 'Mở cửa 26.0 và đóng cửa 27.2 → nến xanh thân dài, phe mua làm chủ phiên.'
+      },
+      high_low: {
+        cat: 'Dữ liệu phiên',
+        title: 'Giá Cao nhất / Thấp nhất (High / Low)',
+        short: 'Mức giá cao nhất và thấp nhất mà cổ phiếu chạm tới trong phiên.',
+        detail: 'Phần chênh lệch giữa High/Low và thân nến tạo ra “râu nến”. Râu nến trên dài cho thấy giá từng tăng mạnh nhưng cuối phiên bị bán ngược; râu dưới dài cho thấy có lực bắt đáy.',
+        example: 'Cao 28.0 / Thấp 26.2 nhưng đóng cửa 26.4 → lực bán cuối phiên khá mạnh.'
+      },
+      target_price: {
+        cat: 'Quản lý cá nhân',
+        title: 'Giá mục tiêu quan sát',
+        short: 'Mức giá kỳ vọng bạn muốn theo dõi khi cổ phiếu tăng tới.',
+        detail: 'Khi giá hiện tại chạm hoặc vượt mốc này, app sẽ hiện chấm xanh ngay cạnh tên mã trong Watchlist để nhắc bạn xem xét chốt lời hoặc đánh giá lại.',
+        example: 'Mua/theo dõi FPT quanh 125, đặt mục tiêu 140 để app nhắc khi chạm vùng đó.'
+      },
+      stop_loss: {
+        cat: 'Quản lý cá nhân',
+        title: 'Ngưỡng cảnh báo hỗ trợ / cắt lỗ',
+        short: 'Mốc phòng thủ phía dưới để quản trị rủi ro nếu kịch bản xấu xảy ra.',
+        detail: 'Khi giá giảm chạm hoặc thủng mốc này, app sẽ hiện chấm đỏ cạnh tên mã trong Watchlist để bạn kịp thời đánh giá lại xu hướng.',
+        example: 'Hỗ trợ ở 25.0 → có thể đặt cảnh báo ở 24.5.'
+      },
+      exchange: {
+        cat: 'Thị trường VN',
+        title: 'Sàn giao dịch (HOSE / HNX / UPCOM / INDEX)',
+        short: 'Nơi cổ phiếu được niêm yết và quy định biên độ tăng giảm mỗi ngày.',
+        detail: 'HOSE (biên độ ±7%/phiên, các mã vốn hóa lớn như FPT, VCB, SSI, HPG, MWG). HNX (biên độ ±10%/phiên, ví dụ MBS). UPCOM (biên độ ±15%/phiên). INDEX là chỉ số chung như VN-Index.',
+        example: 'Sàn HOSE có quy định biên độ ±7%, nên mức tăng kịch trần trong 1 ngày thường tối đa khoảng 7%.'
+      },
+      status_signal: {
+        cat: 'Đánh giá nhanh',
+        title: 'Nhãn trạng thái tự động',
+        short: 'Tóm tắt nhanh tính cách hiện tại của biểu đồ.',
+        detail: '• Tăng mạnh / Tích cực: Điểm TA cao, giá giữ tốt trên đường trung bình.\n• Tích lũy: Giá đi ngang hoặc giằng co chờ hướng đi mới.\n• Quá mua: RSI ≥ 72, tăng nhanh nên dễ rung lắc.\n• Yếu / Rủi ro: Điểm TA thấp, xu hướng giảm còn chiếm ưu thế.',
+        example: 'Nếu mã yêu thích hiện “Quá mua”, thường không vội mua đuổi mà chờ nhịp nghỉ nhẹ.'
+      },
+      vnindex: {
+        cat: 'Thị trường VN',
+        title: 'VN-Index',
+        short: 'Chỉ số đại diện cho mặt bằng chung toàn bộ cổ phiếu trên sàn HOSE.',
+        detail: 'VN-Index cho biết “thời tiết” chung của thị trường chứng khoán Việt Nam. Đa số cổ phiếu thường dễ tăng hơn khi VN-Index ổn định hoặc đi lên.',
+        example: 'Khi VN-Index giảm mạnh 20–30 điểm, ngay cả cổ phiếu tốt cũng dễ bị kéo giảm theo tâm lý chung.'
+      }
+    };
+
+    function openTermModal(key) {
+      const item = GLOSSARY[key];
+      if (!item) return;
+      document.getElementById('termCategory').textContent = item.cat;
+      document.getElementById('termTitle').textContent = item.title;
+      document.getElementById('termShort').textContent = item.short;
+      document.getElementById('termDetail').textContent = item.detail;
+      document.getElementById('termExample').textContent = item.example;
+      openModal('modalTerm');
+      lucide.createIcons();
+    }
+
+    function renderGlossaryList(query = '') {
+      const q = query.trim().toLowerCase();
+      const box = document.getElementById('glossaryList');
+      const entries = Object.entries(GLOSSARY).filter(([k, v]) => {
+        if (!q) return true;
+        return (v.title + ' ' + v.short + ' ' + v.detail + ' ' + v.cat + ' ' + k).toLowerCase().includes(q);
+      });
+      if (!entries.length) {
+        box.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">Không tìm thấy thuật ngữ phù hợp.</div>`;
+        return;
+      }
+      box.innerHTML = entries.map(([key, v]) => `
+        <button type="button" data-gkey="${key}" class="w-full text-left rounded-xl bg-slate-950/55 hover:bg-slate-900/90 border border-white/10 hover:border-cyan-400/40 p-3 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-white">${v.title}</span>
+            <span class="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 shrink-0">${v.cat}</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">${v.short}</p>
+        </button>
+      `).join('');
+      box.querySelectorAll('[data-gkey]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          closeModal('modalGlossary');
+          openTermModal(btn.dataset.gkey);
+        });
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const termEl = e.target.closest('[data-term]');
+      if (termEl) {
+        e.preventDefault();
+        openTermModal(termEl.dataset.term);
+      }
+    });
+    document.getElementById('btnOpenGlossary').addEventListener('click', () => {
+      renderGlossaryList('');
+      document.getElementById('glossarySearchInput').value = '';
+      openModal('modalGlossary');
+      lucide.createIcons();
+    });
+    document.getElementById('btnOpenGlossaryFromTerm').addEventListener('click', () => {
+      closeModal('modalTerm');
+      renderGlossaryList('');
+      document.getElementById('glossarySearchInput').value = '';
+      openModal('modalGlossary');
+      lucide.createIcons();
+    });
+    document.getElementById('glossarySearchInput').addEventListener('input', (e) => {
+      renderGlossaryList(e.target.value);
+    });
 
     // Boot
     renderAll();
