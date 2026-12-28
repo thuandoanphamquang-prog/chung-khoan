@@ -8,6 +8,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -185,6 +188,82 @@
     @media (min-width: 1024px) {
       .mobile-hidden { display: block !important; }
     }
+    /* Chế độ chữ lớn (A+) */
+    body.large-text { font-size: 16.5px; }
+    body.large-text .text-xs { font-size: 0.84rem !important; line-height: 1.4 !important; }
+    body.large-text .text-\[11px\] { font-size: 0.78rem !important; }
+    body.large-text .text-\[10px\] { font-size: 0.7rem !important; }
+    /* Fullscreen Chart Overlay */
+    .chart-card-fs {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 60 !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      padding: 1rem !important;
+      background: #070B14 !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+    .chart-card-fs .chart-wrap-el {
+      flex: 1 1 auto !important;
+      height: auto !important;
+      min-height: 280px !important;
+    }
+    /* Giao diện Sáng (Light Mode) */
+    html.light body {
+      background: linear-gradient(180deg, #F1F5F9 0%, #E2E8F0 100%) !important;
+      color: #0F172A !important;
+    }
+    html.light header,
+    html.light nav {
+      background: rgba(255,255,255,0.92) !important;
+      border-color: rgba(15,23,42,0.1) !important;
+    }
+    html.light .glass {
+      background: rgba(255,255,255,0.94) !important;
+      border-color: rgba(15,23,42,0.1) !important;
+      box-shadow: 0 4px 18px rgba(15,23,42,0.06);
+    }
+    html.light .chart-card-fs {
+      background: #F8FAFC !important;
+    }
+    html.light .text-white,
+    html.light .text-slate-100,
+    html.light .text-slate-200 { color: #0F172A !important; }
+    html.light .text-slate-300 { color: #334155 !important; }
+    html.light .text-slate-400 { color: #475569 !important; }
+    html.light .bg-slate-950\/45,
+    html.light .bg-slate-950\/50,
+    html.light .bg-slate-950\/55,
+    html.light .bg-slate-950\/60,
+    html.light .bg-slate-950\/70 {
+      background: rgba(241,245,249,0.9) !important;
+      border-color: rgba(15,23,42,0.1) !important;
+    }
+    html.light .bg-white\/\[0\.04\],
+    html.light .bg-white\/\[0\.05\],
+    html.light .bg-white\/\[0\.06\],
+    html.light .bg-white\/\[0\.07\] {
+      background: rgba(15,23,42,0.05) !important;
+      border-color: rgba(15,23,42,0.12) !important;
+    }
+    html.light .border-white\/10,
+    html.light .border-white\/15,
+    html.light .border-white\/\[0\.06\] {
+      border-color: rgba(15,23,42,0.12) !important;
+    }
+    html.light .active-card {
+      background: linear-gradient(135deg, rgba(16,185,129,0.15), #FFFFFF) !important;
+    }
+    html.light #toast {
+      background: #0F172A !important;
+      color: #F8FAFC !important;
+    }
+    html.light .text-slate-950 { color: #020617 !important; }
+    html.light input, html.light select, html.light textarea {
+      color: #0F172A !important;
+    }
   </style>
 </head>
 <body class="min-h-screen safe-main-pb">
@@ -232,6 +311,12 @@
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Thêm mã</span>
         </button>
+        <button id="btnToggleTheme" title="Đổi giao diện Sáng / Tối" aria-label="Sáng tối" class="p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-amber-300 transition active:scale-95">
+          <i data-lucide="sun" class="w-4 h-4"></i>
+        </button>
+        <button id="btnToggleFont" title="Bật/tắt chế độ chữ lớn" aria-label="Cỡ chữ" class="px-2 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-slate-200 text-[11px] font-extrabold transition active:scale-95">
+          A+
+        </button>
         <button id="btnOpenGlossary" title="Từ điển thuật ngữ chứng khoán" aria-label="Từ điển" class="p-2 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 text-cyan-300 transition active:scale-95">
           <i data-lucide="book-open" class="w-4 h-4"></i>
         </button>
@@ -256,6 +341,23 @@
       </button>
     </div>
 
+    <!-- Market Pulse Mini: Thời tiết thị trường -->
+    <div id="marketPulseBar" class="glass rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <span class="inline-flex items-center gap-1.5 font-bold text-slate-200">
+          <i data-lucide="cloud-sun" class="w-4 h-4 text-amber-400"></i>
+          Thị trường:
+        </span>
+        <button type="button" id="mpVniBtn" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 tabular-nums hover:border-emerald-400/40 transition">
+          <span class="font-semibold text-slate-300">VN-Index</span>
+          <span id="mpVniVal" class="font-bold text-white">--</span>
+          <span id="mpVniPct" class="font-bold">--</span>
+        </button>
+        <span id="mpBreadth" class="text-[11px] text-slate-300 tabular-nums">-- tăng · -- giảm</span>
+      </div>
+      <span id="mpVerdict" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">--</span>
+    </div>
+
     <!-- Mobile Quick Ticker Switcher (1-tap swipe) -->
     <div id="mobileTickerStrip" class="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
 
@@ -271,7 +373,16 @@
               Watchlist theo dõi
               <span id="watchlistCount" class="text-[11px] font-semibold text-slate-400 ml-1">0</span>
             </h2>
-            <button type="button" data-term="ta_score" class="term-tap text-[11px] text-slate-300">Điểm TA 0–100 ?</button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-term="ta_score" class="term-tap text-[10px] text-slate-300 hidden sm:inline">Điểm TA 0–100 ?</button>
+              <select id="sortSelect" aria-label="Sắp xếp Watchlist" class="px-2 py-1 rounded-lg bg-slate-950/60 border border-white/10 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-400/60">
+              <option value="default">Mặc định</option>
+              <option value="score">Điểm TA cao</option>
+              <option value="chg">Tăng mạnh nhất</option>
+              <option value="near_sup">Sát hỗ trợ</option>
+              <option value="alert">Chạm cảnh báo</option>
+              </select>
+            </div>
           </div>
 
           <!-- Search -->
@@ -305,6 +416,12 @@
                 <h2 id="detailSymbol" class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums">--</h2>
                 <button type="button" id="detailExchange" data-term="exchange" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">--</button>
                 <button type="button" id="detailSignalBadge" data-term="status_signal" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer">--</button>
+                <button type="button" id="btnEditCurrent" title="Chỉnh sửa mã" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 text-[10px] font-semibold text-cyan-300 transition active:scale-95">
+                  <i data-lucide="pencil" class="w-3 h-3"></i> Sửa
+                </button>
+                <button type="button" id="btnDeleteCurrent" title="Xóa khỏi Watchlist" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 text-[10px] font-semibold text-rose-300 transition active:scale-95">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i> Xóa
+                </button>
               </div>
               <p id="detailName" class="text-xs sm:text-sm text-slate-400">--</p>
 
@@ -312,7 +429,10 @@
                 <span id="detailPrice" class="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight">--</span>
                 <span id="detailUnit" class="text-xs text-slate-400 font-medium">nghìn đ</span>
                 <span id="detailChange" class="text-sm font-bold tabular-nums">--</span>
+                <span id="detailRSBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums">--</span>
               </div>
+              <!-- Tóm tắt 3 giây -->
+              <div id="threeSecSummary" class="flex flex-wrap items-center gap-1.5 pt-2"></div>
             </div>
 
             <!-- Technical Score Ring -->
@@ -334,8 +454,20 @@
             </div>
           </div>
 
+          <!-- Dải giá Trần / TC / Sàn & Vị trí giá trong phiên -->
+          <div id="vnPriceBandBox" class="mt-3.5 pt-3 border-t border-white/10 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+              <div id="vnBandRefLabels" class="flex flex-wrap items-center gap-3"></div>
+              <span id="sessionPosLabel" class="text-slate-400">Vị trí trong phiên</span>
+            </div>
+            <div class="relative h-2 rounded-full bg-white/10 overflow-visible">
+              <div id="sessionRangeBar" class="absolute top-0 bottom-0 left-0 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 opacity-50" style="width:100%"></div>
+              <div id="sessionPosDot" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-950 shadow-lg" style="left:50%"></div>
+            </div>
+          </div>
+
           <!-- Session Stats & External Links -->
-          <div class="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div class="mt-3.5 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2 text-xs">
               <div>
                 <button type="button" data-term="open_price" class="term-tap text-slate-300 block text-[10px] text-left">Mở cửa</button>
@@ -370,7 +502,7 @@
         </div>
 
         <!-- Candlestick Chart Card -->
-        <div class="glass rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div id="chartCard" class="glass rounded-2xl p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1 bg-slate-950/60 p-1 rounded-xl border border-white/10">
               <button data-tf="30" class="tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300">30P</button>
@@ -385,6 +517,11 @@
               <button data-overlay="bb" class="ov-btn px-2 py-1 rounded-lg text-[11px] font-semibold border border-white/10 bg-white/[0.04] text-slate-400">BB</button>
               <button data-overlay="sr" class="ov-btn px-2 py-1 rounded-lg text-[11px] font-semibold border border-purple-400/50 bg-purple-400/15 text-purple-300">S/R</button>
               <button data-overlay="vol" class="ov-btn px-2 py-1 rounded-lg text-[11px] font-semibold border border-emerald-400/50 bg-emerald-400/15 text-emerald-300">Vol</button>
+              <button data-overlay="rs" title="So sánh với VN-Index" class="ov-btn px-2 py-1 rounded-lg text-[11px] font-semibold border border-white/10 bg-white/[0.04] text-slate-400">RS</button>
+              <button id="btnResetZoom" type="button" title="Đặt lại góc nhìn" class="hidden px-2 py-1 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/[0.06] text-slate-200">Reset</button>
+              <button id="btnFullscreenChart" type="button" title="Phóng to toàn màn hình" class="p-1.5 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-slate-200">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
           </div>
 
@@ -397,7 +534,7 @@
             <span class="text-slate-400">Chạm hoặc di chuột lên biểu đồ để xem từng phiên</span>
           </div>
 
-          <div class="relative h-72 sm:h-80 w-full rounded-xl bg-slate-950/45 border border-white/[0.06] overflow-hidden">
+          <div class="chart-wrap-el relative h-72 sm:h-80 w-full rounded-xl bg-slate-950/45 border border-white/[0.06] overflow-hidden">
             <canvas id="stockCanvas" class="w-full h-full block"></canvas>
           </div>
         </div>
@@ -457,6 +594,12 @@
               </div>
               <div id="aiOutput" class="text-xs leading-relaxed text-slate-200 whitespace-pre-line bg-slate-950/45 border border-white/10 rounded-xl p-3.5 min-h-[76px]">
                 Bấm “Phân tích ngay” để tạo bản nhận định tổng hợp cho mã đang xem.
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span class="text-[10px] text-slate-400 mr-1">Hỏi nhanh:</span>
+                <button type="button" data-aiq="buy" class="ai-q-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 text-slate-200 transition">Có nên chờ mua?</button>
+                <button type="button" data-aiq="risk" class="ai-q-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-slate-200 transition">Rủi ro lớn nhất?</button>
+                <button type="button" data-aiq="stop" class="ai-q-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.06] hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/40 text-slate-200 transition">Khi nào cần cắt lỗ?</button>
               </div>
             </div>
           </div>
@@ -522,6 +665,52 @@
       <div class="flex justify-end gap-2 pt-1">
         <button class="close-modal px-4 py-2 rounded-xl bg-white/[0.06] text-xs font-semibold text-slate-200" data-close="modalAdd">Hủy</button>
         <button id="btnConfirmAdd" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">Thêm vào Watchlist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Ticker -->
+  <div id="modalEdit" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="pencil" class="w-4 h-4 text-cyan-400"></i>
+          Chỉnh sửa mã theo dõi
+        </h3>
+        <button type="button" class="close-modal p-1.5 rounded-lg hover:bg-white/10 text-slate-400" data-close="modalEdit">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Mã cổ phiếu / chỉ số</label>
+          <input id="editSymbolInput" type="text" maxlength="10" placeholder="VD: VNM, ACB, VND..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/15 text-sm font-bold uppercase text-white focus:outline-none focus:border-cyan-400" />
+          <p id="editVniHint" class="hidden text-[10px] text-amber-300 mt-1">Mã chỉ số VNINDEX được giữ cố định để tính thời tiết thị trường & so sánh RS.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Sàn giao dịch</label>
+            <select id="editExchangeInput" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
+              <option value="HOSE">HOSE</option>
+              <option value="HNX">HNX</option>
+              <option value="UPCOM">UPCOM</option>
+              <option value="INDEX">INDEX</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Tên gọi ngắn</label>
+            <input id="editNameInput" type="text" placeholder="VD: Vinamilk" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400" />
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button type="button" id="btnDeleteInEdit" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa mã
+        </button>
+        <div class="flex gap-2">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl bg-white/[0.06] text-xs font-semibold text-slate-200" data-close="modalEdit">Hủy</button>
+          <button type="button" id="btnConfirmEdit" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold">Lưu thay đổi</button>
+        </div>
       </div>
     </div>
   </div>
@@ -594,6 +783,9 @@
           source: state.source,
           lastSync: state.lastSync,
           isLive: state.isLive,
+          theme: state.theme,
+          largeText: state.largeText,
+          sort: state.sort,
           alerts: state.alerts,
           watchlist: state.watchlist.map(t => ({
             symbol: t.symbol, exchange: t.exchange, name: t.name, isIndex: !!t.isIndex
@@ -692,10 +884,15 @@
       timeframe: 60,
       filter: 'all',
       search: '',
-      overlays: { ma20: true, ma50: true, bb: false, sr: true, vol: true },
+      sort: saved?.sort || 'default',
+      theme: saved?.theme || 'dark',
+      largeText: !!saved?.largeText,
+      overlays: { ma20: true, ma50: true, bb: false, sr: true, vol: true, rs: false },
       alerts: saved?.alerts || {},
       aiCache: {},
-      hoverIndex: null
+      hoverIndex: null,
+      panOffset: 0,
+      isFullscreen: false
     };
     if (!state.watchlist.some(w => w.symbol === state.selectedSymbol)) {
       state.selectedSymbol = state.watchlist[0].symbol;
@@ -972,6 +1169,34 @@
       document.getElementById('lastSyncText').textContent = state.lastSync
         ? `Cập nhật: ${state.lastSync}`
         : (state.gasUrl ? 'Đã lưu URL · Bấm Đồng bộ' : 'Chưa kết nối Apps Script');
+
+      // Market Pulse Mini ("Thời tiết thị trường")
+      let upCnt = 0, dnCnt = 0;
+      state.watchlist.forEach(w => {
+        if (w.isIndex) return;
+        const an = analyzeTicker(w);
+        if (an.changePct > 0.01) upCnt++;
+        else if (an.changePct < -0.01) dnCnt++;
+      });
+      document.getElementById('mpBreadth').textContent = `${upCnt} tăng · ${dnCnt} giảm`;
+      if (vni) {
+        const va = analyzeTicker(vni);
+        document.getElementById('mpVniVal').textContent = fmtPrice(va.last.c, true);
+        const mpPct = document.getElementById('mpVniPct');
+        mpPct.textContent = `${va.changePct >= 0 ? '+' : ''}${va.changePct.toFixed(2)}%`;
+        mpPct.className = `font-bold ${va.changePct > 0 ? 'text-emerald-400' : va.changePct < 0 ? 'text-rose-400' : 'text-amber-400'}`;
+        const vEl = document.getElementById('mpVerdict');
+        if (va.score >= 65) {
+          vEl.textContent = 'Thời tiết đẹp · Xu hướng tích cực';
+          vEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        } else if (va.score <= 38) {
+          vEl.textContent = 'Mưa giông · Ưu tiên phòng thủ';
+          vEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        } else {
+          vEl.textContent = 'Âm u / Giằng co · Chọn lọc kỹ';
+          vEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        }
+      }
     }
 
     function renderWatchlist() {
@@ -986,6 +1211,27 @@
         if (state.filter === 'warning') return a.statusKey === 'warning';
         return true;
       });
+      if (state.sort === 'score') {
+        filtered.sort((x, y) => analyzeTicker(y).score - analyzeTicker(x).score);
+      } else if (state.sort === 'chg') {
+        filtered.sort((x, y) => analyzeTicker(y).changePct - analyzeTicker(x).changePct);
+      } else if (state.sort === 'near_sup') {
+        filtered.sort((x, y) => {
+          const ax = analyzeTicker(x), ay = analyzeTicker(y);
+          const dx = (ax.last.c - ax.support) / Math.max(0.01, ax.last.c);
+          const dy = (ay.last.c - ay.support) / Math.max(0.01, ay.last.c);
+          return dx - dy;
+        });
+      } else if (state.sort === 'alert') {
+        filtered.sort((x, y) => {
+          const hit = (t) => {
+            const al = state.alerts[t.symbol] || {};
+            const c = analyzeTicker(t).last.c;
+            return (al.target && c >= Number(al.target)) || (al.stop && c <= Number(al.stop)) ? 1 : 0;
+          };
+          return hit(y) - hit(x);
+        });
+      }
       document.getElementById('watchlistCount').textContent = `${filtered.length}/${state.watchlist.length}`;
 
       if (!filtered.length) {
@@ -1014,34 +1260,43 @@
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${badgeClasses(a.statusColor)}">${a.statusLabel} · ${a.score}</span>
               </div>
             </div>
-            ${sparklineSVG(t.bars, isUp)}
+            <div class="hidden sm:block">${sparklineSVG(t.bars, isUp)}</div>
             <div class="text-right shrink-0 min-w-[74px]">
               <div class="font-bold text-sm tabular-nums ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${fmtPrice(a.last.c, t.isIndex)}</div>
               <div class="text-[11px] font-semibold tabular-nums ${isUp ? 'text-emerald-400/90' : 'text-rose-400/90'}">${isUp ? '+' : ''}${a.changePct.toFixed(2)}%</div>
             </div>
-            ${t.symbol !== 'VNINDEX' ? `<button data-remove="${t.symbol}" title="Xóa mã" class="remove-btn p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" data-edit="${t.symbol}" title="Sửa mã ${t.symbol}" aria-label="Sửa ${t.symbol}" class="edit-btn p-2 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/15 transition active:scale-95">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              ${t.symbol !== 'VNINDEX' ? `<button type="button" data-remove="${t.symbol}" title="Xóa mã ${t.symbol}" aria-label="Xóa ${t.symbol}" class="remove-btn p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            </div>
           </div>
         `;
       }).join('');
 
       container.querySelectorAll('.ticker-row').forEach(el => {
         el.addEventListener('click', (e) => {
-          if (e.target.closest('.remove-btn')) return;
+          if (e.target.closest('.remove-btn') || e.target.closest('.edit-btn')) return;
           state.selectedSymbol = el.dataset.symbol;
           state.hoverIndex = null;
+          state.panOffset = 0;
           if (window.innerWidth < 1024) setMobileView('chart');
           renderAll();
         });
       });
+      container.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openEditModal(btn.dataset.edit);
+        });
+      });
       container.querySelectorAll('.remove-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
+          e.preventDefault();
           e.stopPropagation();
-          const sym = btn.dataset.remove;
-          state.watchlist = state.watchlist.filter(w => w.symbol !== sym);
-          if (state.selectedSymbol === sym) state.selectedSymbol = state.watchlist[0]?.symbol || 'VNINDEX';
-          saveStore();
-          renderAll();
-          showToast(`Đã xóa ${sym} khỏi Watchlist`);
+          removeTicker(btn.dataset.remove);
         });
       });
       lucide.createIcons();
@@ -1063,14 +1318,63 @@
       sigBadge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeClasses(a.statusColor)}`;
       sigBadge.textContent = a.statusLabel;
 
+      // Màu chuẩn bảng giá VN (Tím trần, Xanh lơ sàn, Vàng tham chiếu, Xanh lá tăng, Đỏ giảm)
+      const bandPct = ticker.exchange === 'HNX' ? 0.10 : ticker.exchange === 'UPCOM' ? 0.15 : 0.07;
+      const refP = a.prev.c;
+      const ceilP = ticker.isIndex ? null : refP * (1 + bandPct);
+      const floorP = ticker.isIndex ? null : refP * (1 - bandPct);
+      let vnColorCls = isUp ? 'text-emerald-400' : 'text-rose-400';
+      if (Math.abs(a.changePct) < 0.05) vnColorCls = 'text-amber-400';
+      else if (ceilP && a.last.c >= ceilP * 0.996) vnColorCls = 'text-purple-400';
+      else if (floorP && a.last.c <= floorP * 1.004) vnColorCls = 'text-cyan-400';
+
       const priceEl = document.getElementById('detailPrice');
       priceEl.textContent = fmtPrice(a.last.c, ticker.isIndex);
-      priceEl.className = `text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight ${isUp ? 'text-emerald-400' : 'text-rose-400'}`;
+      priceEl.className = `text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight ${vnColorCls}`;
       document.getElementById('detailUnit').textContent = ticker.isIndex ? 'điểm' : 'nghìn đ';
 
       const chgEl = document.getElementById('detailChange');
       chgEl.textContent = `${isUp ? '+' : ''}${a.changeAbs.toFixed(2)} (${isUp ? '+' : ''}${a.changePct.toFixed(2)}%)`;
-      chgEl.className = `text-sm font-bold tabular-nums ${isUp ? 'text-emerald-400' : 'text-rose-400'}`;
+      chgEl.className = `text-sm font-bold tabular-nums ${vnColorCls}`;
+
+      // Relative Strength vs VN-Index (20 phiên)
+      const rsBadge = document.getElementById('detailRSBadge');
+      const vniTicker = state.watchlist.find(w => w.symbol === 'VNINDEX');
+      if (!ticker.isIndex && vniTicker && ticker.bars.length >= 20 && vniTicker.bars.length >= 20) {
+        const sRet = (ticker.bars[ticker.bars.length - 1].c / ticker.bars[ticker.bars.length - 20].c - 1) * 100;
+        const vRet = (vniTicker.bars[vniTicker.bars.length - 1].c / vniTicker.bars[vniTicker.bars.length - 20].c - 1) * 100;
+        const rsDiff = sRet - vRet;
+        rsBadge.classList.remove('hidden');
+        rsBadge.textContent = `VS VN-Index 20P: ${rsDiff >= 0 ? '+' : ''}${rsDiff.toFixed(1)}% (${rsDiff >= 0 ? 'Khỏe hơn' : 'Yếu hơn'})`;
+        rsBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${rsDiff >= 0 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'}`;
+      } else {
+        rsBadge.classList.add('hidden');
+      }
+
+      // Tóm tắt 3 giây
+      const trendLbl = (a.ma20 && a.ma50 && a.last.c >= a.ma20 && a.last.c >= a.ma50) ? ['Xu hướng: Tăng', 'emerald']
+                     : (a.ma20 && a.last.c < a.ma20 && (!a.ma50 || a.last.c < a.ma50)) ? ['Xu hướng: Giảm', 'rose']
+                     : ['Xu hướng: Giằng co', 'amber'];
+      const flowLbl = a.volRatio >= 1.3 ? (a.changePct >= 0 ? ['Dòng tiền: Vào mạnh', 'emerald'] : ['Dòng tiền: Bán mạnh', 'rose'])
+                    : a.volRatio <= 0.75 ? ['Dòng tiền: Yếu', 'cyan'] : ['Dòng tiền: Trung bình', 'amber'];
+      const posPct20 = ((a.last.c - a.support) / Math.max(0.01, a.resistance - a.support)) * 100;
+      const posLbl = posPct20 <= 25 ? ['Vị thế: Sát hỗ trợ', 'emerald']
+                   : posPct20 >= 75 ? ['Vị thế: Sát kháng cự', 'rose']
+                   : ['Vị thế: Giữa biên', 'amber'];
+      document.getElementById('threeSecSummary').innerHTML = [trendLbl, flowLbl, posLbl]
+        .map(([txt, col]) => `<span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${badgeClasses(col)}">${txt}</span>`).join('');
+
+      // Dải giá Trần / TC / Sàn & Vị trí trong phiên
+      const bandLabels = document.getElementById('vnBandRefLabels');
+      if (ticker.isIndex) {
+        bandLabels.innerHTML = `<span class="text-amber-400 font-semibold">TC: ${fmtPrice(refP, true)}</span><span class="text-slate-400">Thấp: ${fmtPrice(a.last.l, true)}</span><span class="text-slate-400">Cao: ${fmtPrice(a.last.h, true)}</span>`;
+      } else {
+        bandLabels.innerHTML = `<span class="text-cyan-400 font-bold">Sàn: ${fmtPrice(floorP, false)}</span><span class="text-amber-400 font-bold">TC: ${fmtPrice(refP, false)}</span><span class="text-purple-400 font-bold">Trần: ${fmtPrice(ceilP, false)}</span>`;
+      }
+      const sessSpan = Math.max(0.01, a.last.h - a.last.l);
+      const sessPos = Math.max(0, Math.min(100, ((a.last.c - a.last.l) / sessSpan) * 100));
+      document.getElementById('sessionPosDot').style.left = `${sessPos.toFixed(1)}%`;
+      document.getElementById('sessionPosLabel').textContent = sessPos >= 75 ? 'Đóng gần đỉnh phiên' : sessPos <= 25 ? 'Đóng gần đáy phiên' : 'Đóng giữa biên phiên';
 
       // Score Ring
       const circumference = 2 * Math.PI * 24;
@@ -1209,6 +1513,8 @@
       document.getElementById('inputStop').value = savedAlert.stop || '';
       document.getElementById('inputNote').value = savedAlert.note || '';
 
+      const delCurBtn = document.getElementById('btnDeleteCurrent');
+      if (delCurBtn) delCurBtn.classList.toggle('hidden', ticker.symbol === 'VNINDEX');
       drawChart(ticker, a);
     }
 
@@ -1230,12 +1536,17 @@
 
       const allBars = ticker.bars;
       const count = Math.min(state.timeframe, allBars.length);
-      const startIdx = allBars.length - count;
-      const bars = allBars.slice(startIdx);
-      const ma20 = a.ma20Arr.slice(startIdx);
-      const ma50 = a.ma50Arr.slice(startIdx);
-      const bbUp = a.bb.upper.slice(startIdx);
-      const bbLow = a.bb.lower.slice(startIdx);
+      const maxPan = Math.max(0, allBars.length - count);
+      state.panOffset = Math.max(0, Math.min(maxPan, state.panOffset));
+      const endIdx = allBars.length - state.panOffset;
+      const startIdx = Math.max(0, endIdx - count);
+      const bars = allBars.slice(startIdx, endIdx);
+      const resetBtn = document.getElementById('btnResetZoom');
+      if (resetBtn) resetBtn.classList.toggle('hidden', state.panOffset === 0 && state.timeframe === 60);
+      const ma20 = a.ma20Arr.slice(startIdx, endIdx);
+      const ma50 = a.ma50Arr.slice(startIdx, endIdx);
+      const bbUp = a.bb.upper.slice(startIdx, endIdx);
+      const bbLow = a.bb.lower.slice(startIdx, endIdx);
 
       const padL = 10, padR = 56, padT = 16, padB = 22;
       const volH = state.overlays.vol ? Math.round((H - padT - padB) * 0.22) : 0;
@@ -1375,6 +1686,22 @@
       }
       if (state.overlays.ma20) drawLine(ma20, '#F59E0B', 1.6);
       if (state.overlays.ma50) drawLine(ma50, '#06B6D4', 1.6);
+
+      // RS Overlay: Normalized VN-Index comparison line
+      if (state.overlays.rs && !ticker.isIndex) {
+        const vniT = state.watchlist.find(w => w.symbol === 'VNINDEX');
+        if (vniT && vniT.bars.length >= bars.length) {
+          const vSlice = vniT.bars.slice(Math.max(0, vniT.bars.length - state.panOffset - bars.length), vniT.bars.length - state.panOffset);
+          if (vSlice.length === bars.length && vSlice[0].c > 0) {
+            const baseStock = bars[0].c;
+            const rsLine = vSlice.map(vb => baseStock * (vb.c / vSlice[0].c));
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            drawLine(rsLine, 'rgba(148,163,184,0.85)', 1.5);
+            ctx.restore();
+          }
+        }
+      }
 
       // X-axis date ticks
       ctx.fillStyle = '#64748B';
@@ -1535,6 +1862,26 @@
       }
     }
 
+    function buildQuickAIAnswer(ticker, a, quickType) {
+      if (quickType === 'buy') {
+        const cond = a.score >= 60 ? 'Xu hướng đang khá tích cực; ưu tiên chờ nhịp rung lắc về gần hỗ trợ/MA20 thay vì mua đuổi giá xanh.' : 'Điểm sức mạnh chưa cao; nên kiên nhẫn chờ tín hiệu tạo nền trên MA20 kèm thanh khoản cải thiện.';
+        return `❓ Hỏi nhanh: Có nên chờ mua ${ticker.symbol}?\n• ${cond}\n• Hỗ trợ quan sát: ${fmtPrice(a.support, ticker.isIndex)} | Kháng cự: ${fmtPrice(a.resistance, ticker.isIndex)}\n• Lưu ý: Thông tin tham khảo kỹ thuật, bạn tự cân nhắc tỷ trọng phù hợp.`;
+      }
+      if (quickType === 'risk') {
+        const r = [];
+        if (a.rsi >= 70) r.push(`RSI đạt ${a.rsi.toFixed(1)} (quá mua) dễ rung lắc chốt lời.`);
+        if (a.ma20 && a.last.c < a.ma20) r.push(`Giá đang nằm dưới MA20 (${fmtPrice(a.ma20, ticker.isIndex)}), áp lực bán ngắn hạn còn.`);
+        if (a.macdHist < 0) r.push(`MACD Histogram âm (${a.macdHist.toFixed(2)}), xung lực giảm chưa dứt.`);
+        if (!r.length) r.push(`Rủi ro chính là áp lực chốt lời khi tiến sát kháng cự ${fmtPrice(a.resistance, ticker.isIndex)} hoặc thị trường chung (VN-Index) biến động xấu.`);
+        return `⚠️ Rủi ro lớn nhất của ${ticker.symbol}:\n• ${r.join('\n• ')}\n• Mốc cần giữ: ${fmtPrice(a.support, ticker.isIndex)}.`;
+      }
+      if (quickType === 'stop') {
+        const stopHint = (a.support * 0.985);
+        return `🛡️ Khi nào cần cân nhắc cắt lỗ / phòng thủ với ${ticker.symbol}?\n• Hỗ trợ 20 phiên gần nhất ở ${fmtPrice(a.support, ticker.isIndex)}.\n• Vùng cảnh báo gãy nền tham khảo: khoảng ${fmtPrice(stopHint, ticker.isIndex)} (dưới hỗ trợ ~1,5% kèm khối lượng bán lớn).\n• Nếu bạn đã đặt ngưỡng riêng trong tab “Ghi chú & Cảnh báo”, app sẽ tự chấm đỏ khi chạm.`;
+      }
+      return buildLocalAISynthesis(ticker, a);
+    }
+
     function buildLocalAISynthesis(ticker, a) {
       const side = a.score >= 62 ? 'tích cực, ưu tiên theo dõi nhịp giữ nền' : a.score <= 40 ? 'thận trọng, chờ xác nhận tạo đáy' : 'trung tính / tích lũy giằng co';
       const volLine = a.volRatio >= 1.3 ? `Thanh khoản đạt ${a.volRatio.toFixed(2)}x TB20 cho thấy dòng tiền lớn đang nhập cuộc.` : `Thanh khoản quanh ${a.volRatio.toFixed(2)}x TB20, chưa có sự bùng nổ đột biến.`;
@@ -1547,7 +1894,7 @@
       ].join('\n');
     }
 
-    async function runAIAnalysis() {
+    async function runAIAnalysis(quickType = '') {
       const ticker = state.watchlist.find(w => w.symbol === state.selectedSymbol);
       if (!ticker) return;
       const a = analyzeTicker(ticker);
@@ -1557,6 +1904,13 @@
       out.textContent = `Đang tổng hợp nhận định cho ${ticker.symbol}...`;
 
       let aiErr = '';
+      if (quickType) {
+        const ans = buildQuickAIAnswer(ticker, a, quickType);
+        state.aiCache[ticker.symbol] = ans;
+        out.textContent = ans;
+        btn.disabled = false;
+        return;
+      }
       if (state.gasUrl) {
         try {
           const payload = {
@@ -1588,7 +1942,7 @@
           aiErr = e?.message || 'Lỗi kết nối Apps Script';
         }
       }
-      const fallback = (aiErr ? `⚠️ Lỗi gọi Gemini từ Code.gs: ${aiErr}\n\n` : '') + buildLocalAISynthesis(ticker, a);
+      const fallback = (aiErr && !quickType ? `⚠️ Lỗi gọi Gemini từ Code.gs: ${aiErr}\n\n` : '') + buildQuickAIAnswer(ticker, a, quickType);
       state.aiCache[ticker.symbol] = fallback;
       out.textContent = fallback;
       btn.disabled = false;
@@ -1611,7 +1965,7 @@
     document.querySelectorAll('.close-modal').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
-    ['modalAdd', 'modalSettings', 'modalInstall', 'modalTerm', 'modalGlossary'].forEach(id => {
+    ['modalAdd', 'modalEdit', 'modalSettings', 'modalInstall', 'modalTerm', 'modalGlossary'].forEach(id => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) closeModal(id);
       });
@@ -1654,7 +2008,8 @@
       saveStore();
       closeModal('modalAdd');
       renderAll();
-      showToast(`Đã thêm ${sym}. Bấm Đồng bộ nếu đã gắn Code.gs.`, 'success');
+      showToast(`Đã thêm ${sym} vào Watchlist.`, 'success');
+      if (state.gasUrl) syncFromGAS();
     });
 
     document.getElementById('btnSaveSettings').addEventListener('click', () => {
@@ -1734,7 +2089,8 @@
       ma50: 'border-cyan-400/50 bg-cyan-400/15 text-cyan-300',
       bb: 'border-purple-400/50 bg-purple-400/15 text-purple-300',
       sr: 'border-purple-400/50 bg-purple-400/15 text-purple-300',
-      vol: 'border-emerald-400/50 bg-emerald-400/15 text-emerald-300'
+      vol: 'border-emerald-400/50 bg-emerald-400/15 text-emerald-300',
+      rs: 'border-slate-300/60 bg-slate-400/15 text-slate-200'
     };
     document.querySelectorAll('.ov-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2035,10 +2391,246 @@
       renderGlossaryList(e.target.value);
     });
 
+    // Theme & Large Text apply
+    function applyPrefs() {
+      document.documentElement.classList.toggle('light', state.theme === 'light');
+      document.documentElement.classList.toggle('dark', state.theme !== 'light');
+      document.body.classList.toggle('large-text', state.largeText);
+      const tBtn = document.getElementById('btnToggleTheme');
+      if (tBtn) tBtn.innerHTML = state.theme === 'light'
+        ? '<i data-lucide="moon" class="w-4 h-4"></i>'
+        : '<i data-lucide="sun" class="w-4 h-4"></i>';
+      const fBtn = document.getElementById('btnToggleFont');
+      if (fBtn) fBtn.className = state.largeText
+        ? 'px-2 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-extrabold transition active:scale-95'
+        : 'px-2 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-slate-200 text-[11px] font-extrabold transition active:scale-95';
+      const sortEl = document.getElementById('sortSelect');
+      if (sortEl) sortEl.value = state.sort;
+    }
+
+    document.getElementById('btnToggleTheme').addEventListener('click', () => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      saveStore(); applyPrefs(); lucide.createIcons();
+    });
+    document.getElementById('btnToggleFont').addEventListener('click', () => {
+      state.largeText = !state.largeText;
+      saveStore(); applyPrefs();
+      const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+      if (t) drawChart(t, analyzeTicker(t));
+    });
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      state.sort = e.target.value;
+      saveStore(); renderWatchlist();
+    });
+    document.getElementById('mpVniBtn').addEventListener('click', () => {
+      state.selectedSymbol = 'VNINDEX';
+      state.hoverIndex = null;
+      state.panOffset = 0;
+      if (window.innerWidth < 1024) setMobileView('chart');
+      renderAll();
+    });
+    document.getElementById('btnResetZoom').addEventListener('click', () => {
+      state.panOffset = 0;
+      state.timeframe = 60;
+      document.querySelectorAll('.tf-btn').forEach(b => {
+        b.className = Number(b.dataset.tf) === 60
+          ? 'tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/15 text-white'
+          : 'tf-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300';
+      });
+      renderDetail();
+    });
+    document.getElementById('btnFullscreenChart').addEventListener('click', () => {
+      state.isFullscreen = !state.isFullscreen;
+      const card = document.getElementById('chartCard');
+      card.classList.toggle('chart-card-fs', state.isFullscreen);
+      document.getElementById('btnFullscreenChart').innerHTML = state.isFullscreen
+        ? '<i data-lucide="minimize-2" class="w-3.5 h-3.5"></i>'
+        : '<i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>';
+      lucide.createIcons();
+      setTimeout(() => {
+        const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+        if (t) drawChart(t, analyzeTicker(t));
+      }, 60);
+    });
+    document.querySelectorAll('.ai-q-btn').forEach(btn => {
+      btn.addEventListener('click', () => runAIAnalysis(btn.dataset.aiq));
+    });
+
+    // Wheel zoom & 2-finger pinch zoom + swipe pan on chart
+    canvasEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 10 : -10;
+      state.timeframe = Math.max(20, Math.min(120, state.timeframe + delta));
+      const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+      if (t) drawChart(t, analyzeTicker(t));
+    }, { passive: false });
+
+    let pinchStartDist = null, pinchStartTf = 60, dragStartX = null, dragStartPan = 0;
+    canvasEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStartDist = Math.hypot(dx, dy);
+        pinchStartTf = state.timeframe;
+      } else if (e.touches.length === 1) {
+        dragStartX = e.touches[0].clientX;
+        dragStartPan = state.panOffset;
+      }
+    }, { passive: true });
+    canvasEl.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchStartDist) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const ratio = pinchStartDist / Math.max(20, dist);
+        state.timeframe = Math.max(20, Math.min(120, Math.round(pinchStartTf * ratio)));
+        const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+        if (t) drawChart(t, analyzeTicker(t));
+      } else if (e.touches.length === 1 && dragStartX !== null && Math.abs(e.touches[0].clientX - dragStartX) > 22) {
+        const diffBars = Math.round((e.touches[0].clientX - dragStartX) / 14);
+        state.panOffset = Math.max(0, dragStartPan + diffBars);
+        const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+        if (t) drawChart(t, analyzeTicker(t));
+      }
+    }, { passive: true });
+    canvasEl.addEventListener('touchend', () => { pinchStartDist = null; dragStartX = null; }, { passive: true });
+
+    // ==============================
+    // Edit & Delete Watchlist Tickers
+    // ==============================
+    let editingSymbol = null;
+
+    function openEditModal(sym) {
+      const t = state.watchlist.find(w => w.symbol === sym);
+      if (!t) return;
+      editingSymbol = sym;
+      const symInput = document.getElementById('editSymbolInput');
+      const vniHint = document.getElementById('editVniHint');
+      const delBtn = document.getElementById('btnDeleteInEdit');
+      const isVni = sym === 'VNINDEX';
+      symInput.value = t.symbol;
+      symInput.disabled = isVni;
+      symInput.classList.toggle('opacity-60', isVni);
+      vniHint.classList.toggle('hidden', !isVni);
+      delBtn.classList.toggle('hidden', isVni);
+      document.getElementById('editExchangeInput').value = t.exchange || 'HOSE';
+      document.getElementById('editNameInput').value = t.name || '';
+      openModal('modalEdit');
+      lucide.createIcons();
+    }
+
+    function removeTicker(sym) {
+      if (sym === 'VNINDEX') {
+        showToast('VNINDEX là chỉ số gốc để so sánh thị trường.', 'info');
+        return;
+      }
+      state.watchlist = state.watchlist.filter(w => w.symbol !== sym);
+      delete state.alerts[sym];
+      delete state.aiCache[sym];
+      if (state.selectedSymbol === sym) {
+        state.selectedSymbol = state.watchlist[0]?.symbol || 'VNINDEX';
+      }
+      state.hoverIndex = null;
+      state.panOffset = 0;
+      saveStore();
+      renderAll();
+      showToast(`Đã xóa ${sym} khỏi Watchlist`, 'success');
+    }
+
+    document.getElementById('btnEditCurrent').addEventListener('click', () => {
+      openEditModal(state.selectedSymbol);
+    });
+    document.getElementById('btnDeleteCurrent').addEventListener('click', () => {
+      removeTicker(state.selectedSymbol);
+    });
+    document.getElementById('btnDeleteInEdit').addEventListener('click', () => {
+      const sym = editingSymbol;
+      closeModal('modalEdit');
+      if (sym) removeTicker(sym);
+    });
+    document.getElementById('btnConfirmEdit').addEventListener('click', () => {
+      if (!editingSymbol) return;
+      const oldSym = editingSymbol;
+      const isVni = oldSym === 'VNINDEX';
+      const newSym = isVni ? 'VNINDEX' : document.getElementById('editSymbolInput').value.trim().toUpperCase();
+      const newEx = document.getElementById('editExchangeInput').value;
+      const newName = document.getElementById('editNameInput').value.trim() || `Mã ${newSym} (${newEx})`;
+
+      if (!newSym) {
+        showToast('Vui lòng nhập mã cổ phiếu mới', 'error');
+        return;
+      }
+      if (newSym !== oldSym && state.watchlist.some(w => w.symbol === newSym)) {
+        showToast(`${newSym} đã có sẵn trong Watchlist`, 'error');
+        return;
+      }
+
+      const idx = state.watchlist.findIndex(w => w.symbol === oldSym);
+      if (idx === -1) return;
+
+      if (newSym !== oldSym) {
+        const meta = DEFAULT_META.find(d => d.symbol === newSym);
+        state.watchlist[idx] = buildSampleTicker({
+          ...(meta || {}),
+          symbol: newSym,
+          exchange: newEx,
+          name: newName,
+          isIndex: newEx === 'INDEX'
+        });
+        if (state.alerts[oldSym]) {
+          state.alerts[newSym] = state.alerts[oldSym];
+          delete state.alerts[oldSym];
+        }
+        delete state.aiCache[oldSym];
+        if (state.selectedSymbol === oldSym) state.selectedSymbol = newSym;
+        state.hoverIndex = null;
+        state.panOffset = 0;
+        saveStore();
+        closeModal('modalEdit');
+        renderAll();
+        showToast(`Đã đổi ${oldSym} → ${newSym}`, 'success');
+        if (state.gasUrl) syncFromGAS();
+      } else {
+        state.watchlist[idx].exchange = newEx;
+        state.watchlist[idx].name = newName;
+        state.watchlist[idx].isIndex = newEx === 'INDEX';
+        saveStore();
+        closeModal('modalEdit');
+        renderAll();
+        showToast(`Đã cập nhật thông tin ${newSym}`, 'success');
+      }
+      editingSymbol = null;
+    });
+
+    // Handle Android Home Screen Shortcut actions (?shortcut=...)
+    function handleShortcutParam() {
+      try {
+        const sc = (new URLSearchParams(window.location.search).get('shortcut') || '').toLowerCase();
+        if (!sc) return false;
+        if (sc === 'watchlist') {
+          setMobileView('watchlist');
+        } else if (sc === 'indicators') {
+          setMobileView('indicators');
+        } else if (sc === 'insights') {
+          setMobileView('insights');
+        } else if (sc === 'add') {
+          openModal('modalAdd');
+          setTimeout(() => document.getElementById('addSymbolInput')?.focus(), 120);
+        } else if (sc === 'sync') {
+          if (state.gasUrl) syncFromGAS();
+          else openModal('modalSettings');
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
     // Boot
+    applyPrefs();
     renderAll();
     lucide.createIcons();
-    if (state.gasUrl) {
+    const shortcutHandledSync = handleShortcutParam();
+    if (state.gasUrl && !shortcutHandledSync) {
       syncFromGAS();
     }
     if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) {

@@ -10,10 +10,46 @@
   "theme_color": "#070B14",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23070B14'/%3E%3Crect x='14' y='14' width='164' height='164' rx='32' fill='%230F1624' stroke='%2310B981' stroke-width='4'/%3E%3Cpath d='M52 128V88M52 72V56M96 140V64M96 52V40M140 132V98M140 82V66' stroke='%2310B981' stroke-width='6' stroke-linecap='round'/%3E%3Crect x='40' y='72' width='24' height='36' rx='5' fill='%2310B981'/%3E%3Crect x='84' y='52' width='24' height='58' rx='5' fill='%2306B6D4'/%3E%3Crect x='128' y='82' width='24' height='32' rx='5' fill='%23F43F5E'/%3E%3C/svg%3E",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Xem Watchlist",
+      "short_name": "Watchlist",
+      "description": "Mở nhanh danh sách mã đang theo dõi",
+      "url": "./index.html?shortcut=watchlist",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Nhận định & AI",
+      "short_name": "Nhận định",
+      "description": "Mở thẳng tab phân tích & hỏi nhanh AI",
+      "url": "./index.html?shortcut=insights",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Đồng bộ giá ngay",
+      "short_name": "Đồng bộ",
+      "description": "Cập nhật dữ liệu mới nhất từ Code.gs",
+      "url": "./index.html?shortcut=sync",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Thêm mã mới",
+      "short_name": "Thêm mã",
+      "description": "Mở khung thêm cổ phiếu vào Watchlist",
+      "url": "./index.html?shortcut=add",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
