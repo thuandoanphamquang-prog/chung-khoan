@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vnstock-pulse-v1';
+const CACHE_NAME = 'vnstock-pulse-v2';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
@@ -19,7 +19,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  // Luôn bỏ qua Google Apps Script và googleusercontent để không bị lỗi redirect / Failed to fetch
   if (
     url.includes('script.google.com') ||
     url.includes('googleusercontent.com') ||
