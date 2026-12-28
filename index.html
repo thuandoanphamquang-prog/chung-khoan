@@ -2139,6 +2139,7 @@
     }
 
     async function runAIAnalysis(quickType = '') {
+      if (typeof quickType !== 'string') quickType = '';
       const ticker = state.watchlist.find(w => w.symbol === state.selectedSymbol);
       if (!ticker) return;
       const a = analyzeTicker(ticker);
@@ -2236,7 +2237,7 @@
       renderAll();
     });
     document.getElementById('btnSync').addEventListener('click', syncFromGAS);
-    document.getElementById('btnRunAI').addEventListener('click', runAIAnalysis);
+    document.getElementById('btnRunAI').addEventListener('click', () => runAIAnalysis(''));
 
     document.getElementById('btnConfirmAdd').addEventListener('click', () => {
       const sym = document.getElementById('addSymbolInput').value.trim().toUpperCase();
