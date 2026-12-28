@@ -1556,6 +1556,7 @@
       btn.disabled = true;
       out.textContent = `Đang tổng hợp nhận định cho ${ticker.symbol}...`;
 
+      let aiErr = '';
       if (state.gasUrl) {
         try {
           const payload = {
@@ -1576,14 +1577,18 @@
           const res = await fetch(url, { method: 'GET', redirect: 'follow' });
           const data = await res.json();
           if (data?.ok && data.analysis) {
-            state.aiCache[ticker.symbol] = data.analysis;
-            out.textContent = data.analysis;
+            const label = data.model ? `[Gemini · ${data.model}]\n` : '';
+            state.aiCache[ticker.symbol] = label + data.analysis;
+            out.textContent = state.aiCache[ticker.symbol];
             btn.disabled = false;
             return;
           }
-        } catch (e) {}
+          aiErr = data?.error || 'Code.gs không trả về phân tích';
+        } catch (e) {
+          aiErr = e?.message || 'Lỗi kết nối Apps Script';
+        }
       }
-      const fallback = buildLocalAISynthesis(ticker, a);
+      const fallback = (aiErr ? `⚠️ Lỗi gọi Gemini từ Code.gs: ${aiErr}\n\n` : '') + buildLocalAISynthesis(ticker, a);
       state.aiCache[ticker.symbol] = fallback;
       out.textContent = fallback;
       btn.disabled = false;
