@@ -2,14 +2,66 @@
 <html lang="vi" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>VNStock Pulse — Theo Dõi & Phân Tích Cổ Phiếu VN</title>
   <meta name="theme-color" content="#070B14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Mobile Bottom Navigation Bar (thumb-friendly for S24 Ultra) -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070B14]/94 backdrop-blur-xl border-t border-white/10 safe-pb pt-1.5 px-2">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button data-mnav="watchlist" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-400">
+        <i data-lucide="list-filter" class="w-4 h-4"></i>
+        <span>Watchlist</span>
+      </button>
+      <button data-mnav="chart" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-emerald-300 bg-emerald-500/15">
+        <i data-lucide="candlestick-chart" class="w-4 h-4"></i>
+        <span>Biểu đồ</span>
+      </button>
+      <button data-mnav="indicators" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-400">
+        <i data-lucide="gauge" class="w-4 h-4"></i>
+        <span>Chỉ số</span>
+      </button>
+      <button data-mnav="insights" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-400">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Nhận định</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal: Install Guide for Samsung S24 Ultra / Chrome -->
+  <div id="modalInstall" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass w-full max-w-sm rounded-2xl p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-4 h-4 text-cyan-400"></i>
+          Cài ra màn hình chính
+        </h3>
+        <button class="close-modal p-1.5 rounded-lg hover:bg-white/10 text-slate-400" data-close="modalInstall">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <ol class="space-y-2.5 text-xs text-slate-200 list-decimal list-inside leading-relaxed">
+        <li>Mở link GitHub Pages của app bằng <strong>Chrome</strong> trên Samsung S24 Ultra.</li>
+        <li>Chạm biểu tượng <strong>3 chấm (⋮)</strong> ở góc trên bên phải trình duyệt.</li>
+        <li>Chọn <strong>Thêm vào màn hình chính</strong> (hoặc <strong>Cài đặt ứng dụng</strong>).</li>
+        <li>Bấm <strong>Cài đặt / Thêm</strong> để icon VNStock Pulse xuất hiện như app gốc.</li>
+      </ol>
+      <div class="text-[11px] text-slate-400 bg-slate-950/50 border border-white/10 rounded-xl p-2.5">
+        Mẹo: Khi mở từ GitHub Pages có file <code>manifest.json</code> và <code>sw.js</code>, nút <strong>Cài app</strong> sẽ bật hộp thoại cài nhanh chỉ với 1 chạm.
+      </div>
+      <div class="flex justify-end">
+        <button class="close-modal px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold" data-close="modalInstall">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -63,9 +115,19 @@
     }
     .pulse-dot { animation: pulseSoft 2s ease-in-out infinite; }
     canvas { touch-action: none; }
+    html { scroll-behavior: smooth; }
+    .safe-pb { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem); }
+    .safe-main-pb { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem); }
+    @media (min-width: 1024px) {
+      .safe-main-pb { padding-bottom: 2rem; }
+    }
+    .mobile-hidden { display: none; }
+    @media (min-width: 1024px) {
+      .mobile-hidden { display: block !important; }
+    }
   </style>
 </head>
-<body class="min-h-screen pb-8">
+<body class="min-h-screen safe-main-pb">
 
   <!-- Toast Container -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900/95 border border-white/15 text-sm font-medium text-slate-100 shadow-2xl flex items-center gap-2 max-w-[92vw]"></div>
@@ -98,6 +160,10 @@
 
       <!-- Action buttons -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnInstallApp" title="Cài app ra màn hình chính" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold text-xs transition active:scale-95">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Cài app</span>
+        </button>
         <button id="btnSync" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition active:scale-95">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Đồng bộ</span>
@@ -127,11 +193,14 @@
       </button>
     </div>
 
+    <!-- Mobile Quick Ticker Switcher (1-tap swipe) -->
+    <div id="mobileTickerStrip" class="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
     <!-- Responsive 2-column grid -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
       <!-- Left: Watchlist -->
-      <section class="lg:col-span-4 space-y-3">
+      <section id="sectionWatchlist" class="lg:col-span-4 space-y-3 mobile-hidden">
         <div class="glass rounded-2xl p-3 space-y-2.5">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-bold flex items-center gap-1.5">
@@ -163,7 +232,7 @@
       </section>
 
       <!-- Right: Analysis Workspace -->
-      <section class="lg:col-span-8 space-y-4 min-w-0">
+      <section id="sectionDetail" class="lg:col-span-8 space-y-4 min-w-0">
 
         <!-- Hero Ticker Summary -->
         <div class="glass rounded-2xl p-4 sm:p-5">
@@ -893,6 +962,7 @@
           if (e.target.closest('.remove-btn')) return;
           state.selectedSymbol = el.dataset.symbol;
           state.hoverIndex = null;
+          if (window.innerWidth < 1024) setMobileView('chart');
           renderAll();
         });
       });
@@ -1281,9 +1351,70 @@
       }
     }
 
+    function renderMobileStrip() {
+      const strip = document.getElementById('mobileTickerStrip');
+      if (!strip) return;
+      strip.innerHTML = state.watchlist.map(t => {
+        const a = analyzeTicker(t);
+        const isUp = a.changePct >= 0;
+        const active = t.symbol === state.selectedSymbol;
+        return `
+          <button data-msym="${t.symbol}" class="msym-btn shrink-0 px-3 py-2 rounded-xl border text-left transition active:scale-95 ${active ? 'bg-emerald-500/18 border-emerald-400/50' : 'bg-white/[0.04] border-white/10'}">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold ${active ? 'text-white' : 'text-slate-200'}">${t.symbol}</span>
+              <span class="text-[10px] font-bold tabular-nums ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${isUp ? '+' : ''}${a.changePct.toFixed(1)}%</span>
+            </div>
+            <div class="text-[11px] font-semibold tabular-nums text-slate-300 mt-0.5">${fmtPrice(a.last.c, t.isIndex)}</div>
+          </button>
+        `;
+      }).join('');
+      strip.querySelectorAll('.msym-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedSymbol = btn.dataset.msym;
+          state.hoverIndex = null;
+          setMobileView('chart');
+          renderAll();
+        });
+      });
+    }
+
+    function setMobileView(view) {
+      const wl = document.getElementById('sectionWatchlist');
+      const dt = document.getElementById('sectionDetail');
+      if (!wl || !dt) return;
+      if (view === 'watchlist') {
+        wl.classList.remove('mobile-hidden');
+        dt.classList.add('mobile-hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        wl.classList.add('mobile-hidden');
+        dt.classList.remove('mobile-hidden');
+        if (view === 'indicators' || view === 'insights') {
+          const targetTab = document.querySelector(`.tab-btn[data-tab="${view}"]`);
+          if (targetTab) targetTab.click();
+          setTimeout(() => {
+            document.getElementById(`tab-${view}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        setTimeout(() => {
+          const ticker = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+          if (ticker) drawChart(ticker, analyzeTicker(ticker));
+        }, 60);
+      }
+      document.querySelectorAll('.mnav-btn').forEach(b => {
+        const active = b.dataset.mnav === view;
+        b.className = active
+          ? 'mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-emerald-300 bg-emerald-500/15'
+          : 'mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-400';
+      });
+    }
+
     function renderAll() {
       renderHeader();
       renderWatchlist();
+      renderMobileStrip();
       renderDetail();
     }
 
@@ -1400,7 +1531,7 @@
     document.querySelectorAll('.close-modal').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
-    ['modalAdd', 'modalSettings'].forEach(id => {
+    ['modalAdd', 'modalSettings', 'modalInstall'].forEach(id => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) closeModal(id);
       });
@@ -1577,6 +1708,42 @@
       const ticker = state.watchlist.find(w => w.symbol === state.selectedSymbol);
       if (ticker) drawChart(ticker, analyzeTicker(ticker));
     });
+
+    // Mobile Bottom Navigation & PWA Install Prompt
+    document.querySelectorAll('.mnav-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMobileView(btn.dataset.mnav));
+    });
+
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('btnInstallApp');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isStandalone && installBtn) {
+      installBtn.classList.add('hidden');
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn && !isStandalone) installBtn.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installBtn) installBtn.classList.add('hidden');
+      showToast('Đã cài VNStock Pulse ra màn hình chính!', 'success');
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          if (choice.outcome === 'accepted') {
+            showToast('Đang cài đặt ứng dụng...', 'success');
+          }
+        } else {
+          openModal('modalInstall');
+        }
+      });
+    }
 
     // Boot
     renderAll();

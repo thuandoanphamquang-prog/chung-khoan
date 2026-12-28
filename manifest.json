@@ -1,0 +1,19 @@
+{
+  "name": "VNStock Pulse — Theo Dõi & Phân Tích Cổ Phiếu VN",
+  "short_name": "VNStock Pulse",
+  "description": "Theo dõi VN-Index và cổ phiếu Việt Nam, biểu đồ nến, chỉ số kỹ thuật và nhận định AI.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23070B14'/%3E%3Crect x='14' y='14' width='164' height='164' rx='32' fill='%230F1624' stroke='%2310B981' stroke-width='4'/%3E%3Cpath d='M52 128V88M52 72V56M96 140V64M96 52V40M140 132V98M140 82V66' stroke='%2310B981' stroke-width='6' stroke-linecap='round'/%3E%3Crect x='40' y='72' width='24' height='36' rx='5' fill='%2310B981'/%3E%3Crect x='84' y='52' width='24' height='58' rx='5' fill='%2306B6D4'/%3E%3Crect x='128' y='82' width='24' height='32' rx='5' fill='%23F43F5E'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
