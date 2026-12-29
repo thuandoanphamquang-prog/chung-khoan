@@ -18,7 +18,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <!-- Mobile Bottom Navigation Bar (thumb-friendly for S24 Ultra) -->
   <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070B14]/94 backdrop-blur-xl border-t border-white/10 safe-pb pt-1.5 px-2">
-    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+    <div class="grid grid-cols-5 gap-1 max-w-md mx-auto">
       <button data-mnav="watchlist" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-400">
         <i data-lucide="list-filter" class="w-4 h-4"></i>
         <span>Watchlist</span>
@@ -34,6 +34,10 @@
       <button data-mnav="insights" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-400">
         <i data-lucide="sparkles" class="w-4 h-4"></i>
         <span>Nhận định</span>
+      </button>
+      <button type="button" id="btnMnavPortfolio" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-emerald-300">
+        <i data-lucide="wallet" class="w-4 h-4"></i>
+        <span>Danh mục</span>
       </button>
     </div>
   </nav>
@@ -61,6 +65,153 @@
       </div>
       <div class="flex justify-end">
         <button class="close-modal px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold" data-close="modalInstall">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Portfolio / Holdings & P&L -->
+  <div id="modalPortfolio" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/78 backdrop-blur-sm sm:p-4">
+    <div class="glass w-full sm:max-w-4xl max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden safe-pb">
+      <!-- Header -->
+      <div class="p-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 class="text-base font-bold flex items-center gap-2 text-white">
+            <i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i>
+            Danh mục đang nắm giữ &amp; Lãi / Lỗ
+          </h3>
+          <p class="text-[11px] text-slate-400">Tự tính theo giá mới nhất từ Watchlist và nhận định theo diễn biến thị trường.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnPfPushSheet" title="Đẩy danh mục & nhật ký lên Google Sheets" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[10px] font-semibold text-emerald-300 transition">Lưu Sheet</button>
+          <button type="button" id="btnPfPullSheet" title="Tải danh mục & nhật ký từ Google Sheets" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 text-[10px] font-semibold text-cyan-300 transition">Tải Sheet</button>
+          <button type="button" class="close-modal p-1.5 rounded-lg hover:bg-white/10 text-slate-400" data-close="modalPortfolio">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="p-4 space-y-4 overflow-y-auto flex-1">
+        <!-- KPI Summary Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="rounded-xl bg-slate-950/60 border border-white/10 p-3">
+            <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Tổng vốn đầu tư</div>
+            <div id="pfTotalCost" class="text-base sm:text-lg font-extrabold tabular-nums text-white mt-0.5">0 đ</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/60 border border-white/10 p-3">
+            <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Giá trị hiện tại</div>
+            <div id="pfTotalValue" class="text-base sm:text-lg font-extrabold tabular-nums text-white mt-0.5">0 đ</div>
+          </div>
+          <div id="pfPnLCard" class="rounded-xl bg-slate-950/60 border border-white/10 p-3">
+            <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Tổng Lãi / Lỗ tạm tính</div>
+            <div id="pfTotalPnL" class="text-base sm:text-lg font-extrabold tabular-nums text-white mt-0.5">0 đ (0%)</div>
+          </div>
+        </div>
+
+        <!-- Add / Update Holding Form -->
+        <div class="rounded-xl bg-slate-950/50 border border-white/10 p-3.5 space-y-2.5">
+          <div class="text-xs font-bold text-slate-200">Thêm hoặc cập nhật mã đang nắm giữ</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Mã cổ phiếu</label>
+              <input id="pfSymbolInput" list="pfSymbolList" type="text" maxlength="10" placeholder="VD: FPT, SSI..." class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs font-bold uppercase text-white focus:outline-none focus:border-emerald-400" />
+              <datalist id="pfSymbolList"></datalist>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Số lượng (CP)</label>
+              <input id="pfQtyInput" type="number" min="1" step="100" placeholder="VD: 1000" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs tabular-nums text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Giá bình quân (nghìn đ)</label>
+              <input id="pfAvgInput" type="number" min="0.01" step="0.05" placeholder="VD: 25.5" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs tabular-nums text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="flex items-end">
+              <button type="button" id="btnSaveHolding" class="w-full px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition active:scale-95">
+                + Lưu nắm giữ
+              </button>
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-400">Nhập giá theo đơn vị <strong>nghìn đồng</strong> giống bảng giá (VD: 25.500 đ nhập <code>25.5</code>). Nếu mã chưa có trong Watchlist, app sẽ tự thêm vào để đồng bộ giá.</p>
+        </div>
+
+        <!-- Fee Mode Toggle + Donut Chart + Avg Simulator -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <!-- Allocation Donut -->
+          <div class="md:col-span-5 rounded-xl bg-slate-950/50 border border-white/10 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-bold text-slate-200">Phân bổ tỷ trọng</div>
+              <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                <input id="pfNetFeeToggle" type="checkbox" class="accent-emerald-500 w-3.5 h-3.5" />
+                <span>Sau phí &amp; thuế</span>
+              </label>
+            </div>
+            <div id="pfDonutWrap" class="flex items-center gap-3 min-h-[116px]">
+              <div class="text-[11px] text-slate-400">Chưa có dữ liệu tỷ trọng.</div>
+            </div>
+            <div id="pfConcentrationWarn" class="hidden text-[10px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2 py-1"></div>
+          </div>
+
+          <!-- Average Down/Up Simulator -->
+          <div class="md:col-span-7 rounded-xl bg-slate-950/50 border border-white/10 p-3 space-y-2">
+            <div class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="calculator" class="w-3.5 h-3.5 text-cyan-400"></i>
+              Tính nhanh mua thêm / trung bình giá vốn
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Mã đang giữ</label>
+                <select id="avgSymSelect" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white"></select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">SL mua thêm</label>
+                <input id="avgAddQty" type="number" min="0" step="100" placeholder="VD: 500" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs tabular-nums text-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Giá mua thêm</label>
+                <input id="avgAddPrice" type="number" min="0.01" step="0.05" placeholder="nghìn đ" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs tabular-nums text-white" />
+              </div>
+            </div>
+            <div id="avgResultBox" class="rounded-lg bg-slate-900/80 border border-white/10 px-3 py-2 text-[11px] text-slate-300 tabular-nums">
+              Chọn mã và nhập SL/giá mua thêm để tính giá bình quân mới.
+            </div>
+          </div>
+        </div>
+
+        <!-- Portfolio Market Insight Box + AI Review Button -->
+        <div class="rounded-xl bg-gradient-to-br from-emerald-500/[0.08] via-slate-950/60 to-cyan-500/[0.08] border border-emerald-500/25 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-400"></i>
+              Nhận định danh mục theo thị trường
+            </div>
+            <button type="button" id="btnPfAIReview" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] transition active:scale-95">
+              <i data-lucide="brain-circuit" class="w-3.5 h-3.5"></i> AI rà soát danh mục
+            </button>
+          </div>
+          <div id="pfInsightBox" class="text-xs text-slate-200 leading-relaxed whitespace-pre-line"></div>
+        </div>
+
+        <!-- Holdings Table -->
+        <div id="pfTableWrap" class="overflow-x-auto rounded-xl border border-white/10 bg-slate-950/45"></div>
+
+        <!-- Transaction History (Buy/Sell Lots -> auto recalc avg cost) -->
+        <div class="rounded-xl bg-slate-950/50 border border-white/10 p-3.5 space-y-2.5">
+          <div class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+            <i data-lucide="receipt" class="w-3.5 h-3.5 text-amber-400"></i>
+            Ghi lô Mua / Bán (tự tính lại số lượng &amp; giá TB)
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <select id="txTypeInput" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs font-bold text-white">
+              <option value="BUY">MUA</option>
+              <option value="SELL">BÁN</option>
+            </select>
+            <input id="txSymInput" list="pfSymbolList" type="text" maxlength="10" placeholder="Mã CP" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs font-bold uppercase text-white" />
+            <input id="txQtyInput" type="number" min="1" step="100" placeholder="SL CP" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs tabular-nums text-white" />
+            <input id="txPriceInput" type="number" min="0.01" step="0.05" placeholder="Giá (nghìn đ)" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-xs tabular-nums text-white" />
+            <button type="button" id="btnAddTx" class="col-span-2 sm:col-span-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95">Ghi giao dịch</button>
+          </div>
+          <div id="txHistoryList" class="space-y-1.5 max-h-40 overflow-y-auto text-[11px]"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -364,6 +515,10 @@
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Đồng bộ</span>
         </button>
+        <button type="button" id="btnHdrPortfolio" title="Bảng danh mục đang nắm giữ & Lãi/Lỗ" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-semibold text-xs transition active:scale-95">
+          <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+          <span>Danh mục</span>
+        </button>
         <button id="btnOpenAdd" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-slate-100 font-semibold text-xs transition active:scale-95">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Thêm mã</span>
@@ -442,8 +597,8 @@
             </div>
           </div>
 
-          <!-- Quick Tools: List/Heatmap, Scanner, Compare -->
-          <div class="grid grid-cols-3 gap-1.5">
+          <!-- Quick Tools: List/Heatmap, Scanner, Compare, Portfolio -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1.5">
             <button type="button" id="btnToggleHeatmap" class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-[11px] font-semibold text-slate-200 transition active:scale-95">
               <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-emerald-400"></i>
               <span>Heatmap</span>
@@ -455,6 +610,10 @@
             <button type="button" id="btnOpenCompare" class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-[11px] font-semibold text-slate-200 transition active:scale-95">
               <i data-lucide="columns-2" class="w-3.5 h-3.5 text-cyan-400"></i>
               <span>So sánh</span>
+            </button>
+            <button type="button" id="btnOpenPortfolio" class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 transition active:scale-95">
+              <i data-lucide="wallet" class="w-3.5 h-3.5 text-emerald-300"></i>
+              <span>Danh mục</span>
             </button>
           </div>
 
@@ -917,9 +1076,16 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <button id="btnResetDemo" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold">
-          Khôi phục dữ liệu mẫu
-        </button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="btnExportBackup" class="px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-xs font-semibold">Sao lưu .json</button>
+          <label class="px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer">
+            Khôi phục .json
+            <input id="inputImportBackup" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btnResetDemo" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold">
+            Khôi phục dữ liệu mẫu
+          </button>
+        </div>
         <div class="flex gap-2">
           <button class="close-modal px-4 py-2 rounded-xl bg-white/[0.06] text-xs font-semibold text-slate-200" data-close="modalSettings">Đóng</button>
           <button id="btnSaveSettings" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">Lưu & Đồng bộ</button>
@@ -954,6 +1120,9 @@
           alerts: state.alerts,
           autoSync: state.autoSync,
           ntfyTopic: state.ntfyTopic,
+          netFeeMode: state.netFeeMode,
+          holdings: state.holdings,
+          txHistory: state.txHistory,
           journal: state.journal,
           watchlist: state.watchlist.map(t => ({
             symbol: t.symbol, exchange: t.exchange, name: t.name, group: t.group || 'Khác', isIndex: !!t.isIndex
@@ -1064,6 +1233,9 @@
       viewMode: 'list',
       autoSync: !!saved?.autoSync,
       ntfyTopic: saved?.ntfyTopic || '',
+      netFeeMode: !!saved?.netFeeMode,
+      holdings: Array.isArray(saved?.holdings) ? saved.holdings : [],
+      txHistory: Array.isArray(saved?.txHistory) ? saved.txHistory : [],
       journal: Array.isArray(saved?.journal) ? saved.journal : [],
       compareSymbols: [],
       panOffset: 0,
@@ -2210,7 +2382,7 @@
     document.querySelectorAll('.close-modal').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
-    ['modalAdd', 'modalEdit', 'modalSettings', 'modalInstall', 'modalTerm', 'modalGlossary', 'modalScanner', 'modalCompare', 'modalShareCard'].forEach(id => {
+    ['modalAdd', 'modalEdit', 'modalSettings', 'modalInstall', 'modalTerm', 'modalGlossary', 'modalScanner', 'modalCompare', 'modalShareCard', 'modalPortfolio'].forEach(id => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) closeModal(id);
       });
@@ -3225,6 +3397,519 @@
         syncFromGAS();
       }
     }, 5 * 60 * 1000);
+
+    // ==============================
+    // Portfolio / Holdings & P&L Table + Insights
+    // ==============================
+    function fmtVND(amount) {
+      if (!amount || isNaN(amount)) return '0 đ';
+      const abs = Math.abs(amount);
+      const sign = amount < 0 ? '-' : amount > 0 ? '+' : '';
+      if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2).replace('.', ',')} tỷ đ`;
+      if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(2).replace('.', ',')} tr đ`;
+      return `${sign}${Math.round(abs).toLocaleString('vi-VN')} đ`;
+    }
+
+    function fmtVNDPlain(amount) {
+      if (!amount || isNaN(amount)) return '0 đ';
+      const abs = Math.abs(amount);
+      if (abs >= 1e9) return `${(abs / 1e9).toFixed(2).replace('.', ',')} tỷ đ`;
+      if (abs >= 1e6) return `${(abs / 1e6).toFixed(2).replace('.', ',')} tr đ`;
+      return `${Math.round(abs).toLocaleString('vi-VN')} đ`;
+    }
+
+    function getHoldingInsight(h, pnlPct, a, vniScore) {
+      if (!a) return { text: 'Chưa có dữ liệu giá để nhận định.', tone: 'amber' };
+      if (pnlPct >= 10 && a.rsi >= 70) {
+        return { text: `Đang lãi tốt (+${pnlPct.toFixed(1)}%), RSI quá mua (${a.rsi.toFixed(0)}) — cân nhắc chốt lời từng phần.`, tone: 'purple' };
+      }
+      if (pnlPct >= 4 && a.score >= 60 && vniScore >= 50) {
+        return { text: `Đang lãi (+${pnlPct.toFixed(1)}%), xu hướng & thị trường ổn định — tiếp tục nắm giữ theo dõi.`, tone: 'emerald' };
+      }
+      if (pnlPct >= 0 && a.score < 42) {
+        return { text: `Đang hòa/lãi nhẹ (+${pnlPct.toFixed(1)}%) nhưng điểm TA yếu (${a.score}) — ưu tiên bảo toàn lãi.`, tone: 'amber' };
+      }
+      if (pnlPct <= -6 && a.last.c < a.support) {
+        return { text: `Đang lỗ (${pnlPct.toFixed(1)}%), giá dưới hỗ trợ — ưu tiên quản trị rủi ro/cắt lỗ.`, tone: 'rose' };
+      }
+      if (pnlPct < 0 && a.rsi <= 32) {
+        return { text: `Đang lỗ (${pnlPct.toFixed(1)}%), RSI quá bán (${a.rsi.toFixed(0)}) — chờ nhịp hồi kỹ thuật để xử lý.`, tone: 'cyan' };
+      }
+      if (pnlPct < 0 && a.score >= 58) {
+        return { text: `Đang lỗ nhẹ (${pnlPct.toFixed(1)}%) nhưng TA tích cực (${a.score}) — theo dõi giữ nền MA20.`, tone: 'amber' };
+      }
+      return { text: `Lãi/lỗ ${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%, TA ${a.score}/100 — quan sát thêm phản ứng quanh hỗ trợ ${fmtPrice(a.support, false)}.`, tone: pnlPct >= 0 ? 'emerald' : 'rose' };
+    }
+
+    function renderPortfolio() {
+      const listEl = document.getElementById('pfSymbolList');
+      if (listEl) {
+        listEl.innerHTML = state.watchlist.filter(w => !w.isIndex).map(w => `<option value="${w.symbol}">${w.name}</option>`).join('');
+      }
+
+      const vniT = state.watchlist.find(w => w.symbol === 'VNINDEX');
+      const vniA = vniT ? analyzeTicker(vniT) : null;
+      const vniScore = vniA ? vniA.score : 50;
+
+      let totalCost = 0, totalValue = 0;
+      let winCnt = 0, loseCnt = 0;
+      let best = null, worst = null;
+
+      const rows = state.holdings.map((h, idx) => {
+        const ticker = state.watchlist.find(w => w.symbol === h.symbol);
+        const a = ticker ? analyzeTicker(ticker) : null;
+        const curPrice = a ? a.last.c : h.avgPrice;
+        const grossCost = h.qty * h.avgPrice * 1000;
+        const grossValue = h.qty * curPrice * 1000;
+        // Nếu bật sau phí & thuế: phí mua 0.15%, phí bán 0.15%, thuế bán 0.1%
+        const cost = state.netFeeMode ? grossCost * 1.0015 : grossCost;
+        const value = state.netFeeMode ? grossValue * (1 - 0.0025) : grossValue;
+        const pnl = value - cost;
+        const pnlPct = cost > 0 ? (pnl / cost) * 100 : 0;
+        totalCost += cost;
+        totalValue += value;
+        if (pnl > 0) winCnt++;
+        else if (pnl < 0) loseCnt++;
+        if (!best || pnlPct > best.pnlPct) best = { symbol: h.symbol, pnlPct };
+        if (!worst || pnlPct < worst.pnlPct) worst = { symbol: h.symbol, pnlPct };
+        const insight = getHoldingInsight(h, pnlPct, a, vniScore);
+        return { h, idx, ticker, a, curPrice, cost, value, pnl, pnlPct, insight };
+      });
+
+      const totalPnL = totalValue - totalCost;
+      const totalPnLPct = totalCost > 0 ? (totalPnL / totalCost) * 100 : 0;
+
+      document.getElementById('pfTotalCost').textContent = fmtVNDPlain(totalCost);
+      document.getElementById('pfTotalValue').textContent = fmtVNDPlain(totalValue);
+      const pnlEl = document.getElementById('pfTotalPnL');
+      const pnlCard = document.getElementById('pfPnLCard');
+      pnlEl.textContent = `${fmtVND(totalPnL)} (${totalPnLPct >= 0 ? '+' : ''}${totalPnLPct.toFixed(2)}%)`;
+      pnlEl.className = `text-base sm:text-lg font-extrabold tabular-nums mt-0.5 ${totalPnL > 0 ? 'text-emerald-400' : totalPnL < 0 ? 'text-rose-400' : 'text-white'}`;
+      pnlCard.className = `rounded-xl p-3 border ${totalPnL > 0 ? 'bg-emerald-500/10 border-emerald-500/30' : totalPnL < 0 ? 'bg-rose-500/10 border-rose-500/30' : 'bg-slate-950/60 border-white/10'}`;
+
+      const insBox = document.getElementById('pfInsightBox');
+      if (!rows.length) {
+        insBox.textContent = 'Nhập mã cổ phiếu, số lượng và giá bình quân ở khung trên để app tự tính Lãi/Lỗ và đưa ra nhận định theo diễn biến VN-Index hiện tại.';
+      } else {
+        const vniText = vniA
+          ? `VN-Index đang ở ${fmtPrice(vniA.last.c, true)} (${vniA.changePct >= 0 ? '+' : ''}${vniA.changePct.toFixed(2)}%, TA ${vniA.score}/100 — ${vniA.score >= 65 ? 'thuận lợi' : vniA.score <= 38 ? 'thị trường yếu, ưu tiên phòng thủ' : 'giằng co, chọn lọc'}).`
+          : 'Chưa có dữ liệu VN-Index.';
+        const lines = [
+          `📊 Nhận định danh mục (${rows.length} mã · ${winCnt} lãi / ${loseCnt} lỗ):`,
+          `• Thị trường chung: ${vniText}`,
+          `• Mã khỏe nhất: ${best.symbol} (${best.pnlPct >= 0 ? '+' : ''}${best.pnlPct.toFixed(1)}%) · Cần chú ý nhất: ${worst.symbol} (${worst.pnlPct >= 0 ? '+' : ''}${worst.pnlPct.toFixed(1)}%).`
+        ];
+        if (totalPnLPct <= -5 || vniScore <= 38) {
+          lines.push('• Hành động gợi ý: Thị trường/danh mục đang chịu áp lực — hạn chế mua đuổi, rà soát các mã thủng hỗ trợ để bảo toàn vốn.');
+        } else if (totalPnLPct >= 8) {
+          lines.push('• Hành động gợi ý: Danh mục đang có đệm lãi tốt — cân nhắc nâng mốc bảo vệ lãi hoặc chốt lời dần các mã RSI quá mua.');
+        } else {
+          lines.push('• Hành động gợi ý: Duy trì tỷ trọng vừa phải, bám sát từng mã ở bảng dưới và chờ xác nhận dòng tiền.');
+        }
+        insBox.textContent = lines.join('\n');
+      }
+
+      const wrap = document.getElementById('pfTableWrap');
+      if (!rows.length) {
+        wrap.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Chưa có mã cổ phiếu nắm giữ nào.</div>';
+        return;
+      }
+
+      wrap.innerHTML = `<table class="w-full text-xs text-left border-collapse min-w-[620px]">
+        <thead>
+          <tr class="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400 bg-white/[0.02]">
+            <th class="py-2.5 px-3">Mã / SL</th>
+            <th class="py-2.5 px-2 text-right">Giá TB / Hiện tại</th>
+            <th class="py-2.5 px-2 text-right">Giá trị</th>
+            <th class="py-2.5 px-2 text-right">Lãi / Lỗ</th>
+            <th class="py-2.5 px-3">Nhận định theo thị trường</th>
+            <th class="py-2.5 px-2 text-center">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/[0.06] tabular-nums">
+          ${rows.map(r => {
+            const up = r.pnl >= 0;
+            const toneCls = badgeClasses(r.insight.tone);
+            return `<tr class="hover:bg-white/[0.03] transition">
+              <td class="py-2.5 px-3 align-top">
+                <button type="button" data-pfview="${r.h.symbol}" class="font-extrabold text-sm text-white hover:text-cyan-300">${r.h.symbol}</button>
+                <div class="text-[10px] text-slate-400">${r.h.qty.toLocaleString('vi-VN')} CP</div>
+              </td>
+              <td class="py-2.5 px-2 text-right align-top">
+                <div class="text-slate-300">${fmtPrice(r.h.avgPrice, false)}</div>
+                <div class="font-bold ${up ? 'text-emerald-400' : 'text-rose-400'}">${fmtPrice(r.curPrice, false)}</div>
+              </td>
+              <td class="py-2.5 px-2 text-right align-top font-semibold text-slate-200">${fmtVNDPlain(r.value)}</td>
+              <td class="py-2.5 px-2 text-right align-top">
+                <div class="font-bold ${up ? 'text-emerald-400' : 'text-rose-400'}">${fmtVND(r.pnl)}</div>
+                <div class="text-[10px] font-bold ${up ? 'text-emerald-300' : 'text-rose-300'}">${r.pnlPct >= 0 ? '+' : ''}${r.pnlPct.toFixed(2)}%</div>
+              </td>
+              <td class="py-2.5 px-3 align-top max-w-[230px]">
+                <span class="inline-block px-2 py-1 rounded-lg text-[10px] leading-snug font-medium ${toneCls}">${r.insight.text}</span>
+              </td>
+              <td class="py-2.5 px-2 text-center align-top">
+                <div class="inline-flex items-center gap-0.5">
+                  <button type="button" data-pfedit="${r.idx}" title="Sửa" class="p-1.5 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/15"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-pfdel="${r.idx}" title="Xóa" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+
+      wrap.querySelectorAll('[data-pfview]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedSymbol = btn.dataset.pfview;
+          state.hoverIndex = null;
+          state.panOffset = 0;
+          closeModal('modalPortfolio');
+          if (window.innerWidth < 1024) setMobileView('chart');
+          renderAll();
+        });
+      });
+      wrap.querySelectorAll('[data-pfedit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const h = state.holdings[Number(btn.dataset.pfedit)];
+          if (!h) return;
+          document.getElementById('pfSymbolInput').value = h.symbol;
+          document.getElementById('pfQtyInput').value = h.qty;
+          document.getElementById('pfAvgInput').value = h.avgPrice;
+          document.getElementById('pfQtyInput').focus();
+        });
+      });
+      wrap.querySelectorAll('[data-pfdel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.pfdel);
+          const sym = state.holdings[idx]?.symbol || '';
+          state.holdings.splice(idx, 1);
+          saveStore();
+          renderPortfolio();
+          showToast(`Đã xóa ${sym} khỏi danh mục nắm giữ`);
+        });
+      });
+
+      // Render Fee Toggle, Donut Chart, Avg Simulator, Tx History
+      const feeToggle = document.getElementById('pfNetFeeToggle');
+      if (feeToggle) feeToggle.checked = !!state.netFeeMode;
+      renderPortfolioDonut(rows, totalValue);
+      renderAvgSelectOptions();
+      calcAvgSim();
+      renderTxHistory();
+      lucide.createIcons();
+    }
+
+    function renderPortfolioDonut(rows, totalValue) {
+      const box = document.getElementById('pfDonutWrap');
+      const warn = document.getElementById('pfConcentrationWarn');
+      if (!box) return;
+      if (!rows.length || totalValue <= 0) {
+        box.innerHTML = '<div class="text-[11px] text-slate-400">Thêm mã nắm giữ để xem tỷ trọng vốn.</div>';
+        warn.classList.add('hidden');
+        return;
+      }
+      const colors = ['#10B981', '#06B6D4', '#A855F7', '#F59E0B', '#F43F5E', '#38BDF8', '#EC4899', '#84CC16'];
+      const r = 38, circ = 2 * Math.PI * r;
+      let offset = 0;
+      let topPct = 0, topSym = '';
+      const segs = rows.map((row, i) => {
+        const pct = (row.value / totalValue) * 100;
+        if (pct > topPct) { topPct = pct; topSym = row.h.symbol; }
+        const len = (pct / 100) * circ;
+        const col = colors[i % colors.length];
+        const svgSeg = `<circle cx="48" cy="48" r="${r}" fill="none" stroke="${col}" stroke-width="14" stroke-dasharray="${len.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${(-offset).toFixed(1)}"></circle>`;
+        offset += len;
+        return { seg: svgSeg, sym: row.h.symbol, pct, col };
+      });
+      box.innerHTML = `
+        <svg width="96" height="96" viewBox="0 0 96 96" class="-rotate-90 shrink-0">
+          <circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14"></circle>
+          ${segs.map(x => x.seg).join('')}
+        </svg>
+        <div class="space-y-1 flex-1 min-w-0 text-[10px] tabular-nums max-h-[104px] overflow-y-auto">
+          ${segs.map(x => `<div class="flex items-center justify-between gap-2"><span class="inline-flex items-center gap-1.5 truncate"><span class="w-2 h-2 rounded-full shrink-0" style="background:${x.col}"></span><strong class="text-slate-200">${x.sym}</strong></span><span class="text-slate-300 font-semibold">${x.pct.toFixed(1)}%</span></div>`).join('')}
+        </div>
+      `;
+      if (topPct > 40 && rows.length > 1) {
+        warn.textContent = `Lưu ý phân bổ: ${topSym} đang chiếm ${topPct.toFixed(1)}% tổng vốn (>40%).`;
+        warn.classList.remove('hidden');
+      } else {
+        warn.classList.add('hidden');
+      }
+    }
+
+    function renderAvgSelectOptions() {
+      const sel = document.getElementById('avgSymSelect');
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = state.holdings.length
+        ? state.holdings.map(h => `<option value="${h.symbol}">${h.symbol} (${h.qty.toLocaleString('vi-VN')} @ ${h.avgPrice})</option>`).join('')
+        : '<option value="">Chưa có mã</option>';
+      if (cur && state.holdings.some(h => h.symbol === cur)) sel.value = cur;
+    }
+
+    function calcAvgSim() {
+      const box = document.getElementById('avgResultBox');
+      const sym = document.getElementById('avgSymSelect')?.value;
+      const addQty = parseInt(document.getElementById('avgAddQty')?.value || '0', 10);
+      const addPrice = parseFloat(document.getElementById('avgAddPrice')?.value || '0');
+      if (!box) return;
+      const h = state.holdings.find(x => x.symbol === sym);
+      if (!h || isNaN(addQty) || addQty <= 0 || isNaN(addPrice) || addPrice <= 0) {
+        box.textContent = 'Chọn mã và nhập SL/giá mua thêm để tính giá bình quân mới.';
+        return;
+      }
+      const newQty = h.qty + addQty;
+      const newAvg = (h.qty * h.avgPrice + addQty * addPrice) / newQty;
+      const needCash = addQty * addPrice * 1000;
+      const t = state.watchlist.find(w => w.symbol === sym);
+      const curP = t ? analyzeTicker(t).last.c : newAvg;
+      const newPnlPct = ((curP - newAvg) / newAvg) * 100;
+      box.innerHTML = `SL mới: <strong class="text-white">${newQty.toLocaleString('vi-VN')} CP</strong> · Giá TB mới: <strong class="text-cyan-300">${newAvg.toFixed(2)}</strong> · Vốn thêm: <strong class="text-white">${fmtVNDPlain(needCash)}</strong> · Lãi/Lỗ mới tại ${curP.toFixed(2)}: <strong class="${newPnlPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${newPnlPct >= 0 ? '+' : ''}${newPnlPct.toFixed(2)}%</strong>`;
+    }
+
+    function renderTxHistory() {
+      const box = document.getElementById('txHistoryList');
+      if (!box) return;
+      if (!state.txHistory.length) {
+        box.innerHTML = '<div class="text-slate-400 text-[10px]">Chưa có lô giao dịch nào.</div>';
+        return;
+      }
+      box.innerHTML = state.txHistory.slice().reverse().slice(0, 20).map(tx => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-white/[0.06]">
+          <div class="flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${tx.type === 'BUY' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${tx.type === 'BUY' ? 'MUA' : 'BÁN'}</span>
+            <strong class="text-white">${tx.symbol}</strong>
+            <span class="text-slate-400">${tx.date}</span>
+          </div>
+          <span class="tabular-nums text-slate-200 font-semibold">${tx.qty.toLocaleString('vi-VN')} CP @ ${tx.price}</span>
+        </div>
+      `).join('');
+    }
+
+    function openPortfolioModal() {
+      renderPortfolio();
+      openModal('modalPortfolio');
+      lucide.createIcons();
+    }
+
+    document.getElementById('btnOpenPortfolio')?.addEventListener('click', openPortfolioModal);
+    document.getElementById('btnHdrPortfolio')?.addEventListener('click', openPortfolioModal);
+    document.getElementById('btnMnavPortfolio')?.addEventListener('click', openPortfolioModal);
+
+    document.getElementById('btnSaveHolding').addEventListener('click', () => {
+      const sym = document.getElementById('pfSymbolInput').value.trim().toUpperCase();
+      const qty = parseInt(document.getElementById('pfQtyInput').value, 10);
+      const avg = parseFloat(document.getElementById('pfAvgInput').value);
+      if (!sym || isNaN(qty) || qty <= 0 || isNaN(avg) || avg <= 0) {
+        return showToast('Vui lòng nhập đủ Mã, Số lượng (>0) và Giá bình quân (>0)', 'error');
+      }
+      const existing = state.holdings.find(h => h.symbol === sym);
+      if (existing) {
+        existing.qty = qty;
+        existing.avgPrice = avg;
+      } else {
+        state.holdings.push({ symbol: sym, qty, avgPrice: avg });
+      }
+      let addedToWL = false;
+      if (!state.watchlist.some(w => w.symbol === sym)) {
+        state.watchlist.push(buildSampleTicker({ symbol: sym, exchange: 'HOSE', name: `Mã ${sym}`, group: 'Khác', isIndex: false }));
+        addedToWL = true;
+      }
+      document.getElementById('pfSymbolInput').value = '';
+      document.getElementById('pfQtyInput').value = '';
+      document.getElementById('pfAvgInput').value = '';
+      saveStore();
+      renderAll();
+      renderPortfolio();
+      showToast(`Đã lưu ${sym} (${qty.toLocaleString('vi-VN')} CP · giá TB ${avg})`, 'success');
+      if (addedToWL && state.gasUrl) syncFromGAS();
+    });
+
+    document.getElementById('pfNetFeeToggle')?.addEventListener('change', (e) => {
+      state.netFeeMode = e.target.checked;
+      saveStore();
+      renderPortfolio();
+    });
+    ['avgSymSelect', 'avgAddQty', 'avgAddPrice'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', calcAvgSim);
+      document.getElementById(id)?.addEventListener('change', calcAvgSim);
+    });
+
+    document.getElementById('btnAddTx')?.addEventListener('click', () => {
+      const type = document.getElementById('txTypeInput').value;
+      const sym = document.getElementById('txSymInput').value.trim().toUpperCase();
+      const qty = parseInt(document.getElementById('txQtyInput').value, 10);
+      const price = parseFloat(document.getElementById('txPriceInput').value);
+      if (!sym || isNaN(qty) || qty <= 0 || isNaN(price) || price <= 0) {
+        return showToast('Nhập đủ Mã, SL (>0) và Giá (>0)', 'error');
+      }
+      const existing = state.holdings.find(h => h.symbol === sym);
+      if (type === 'BUY') {
+        if (existing) {
+          const totalQ = existing.qty + qty;
+          existing.avgPrice = Number(((existing.qty * existing.avgPrice + qty * price) / totalQ).toFixed(2));
+          existing.qty = totalQ;
+        } else {
+          state.holdings.push({ symbol: sym, qty, avgPrice: price });
+        }
+        if (!state.watchlist.some(w => w.symbol === sym)) {
+          state.watchlist.push(buildSampleTicker({ symbol: sym, exchange: 'HOSE', name: `Mã ${sym}`, group: 'Khác', isIndex: false }));
+        }
+      } else {
+        if (!existing || existing.qty < qty) {
+          return showToast(`Không đủ số lượng ${sym} để bán`, 'error');
+        }
+        existing.qty -= qty;
+        if (existing.qty <= 0) {
+          state.holdings = state.holdings.filter(h => h.symbol !== sym);
+        }
+      }
+      state.txHistory.push({ type, symbol: sym, qty, price, date: new Date().toISOString().slice(0, 10) });
+      if (state.txHistory.length > 100) state.txHistory = state.txHistory.slice(-100);
+      document.getElementById('txQtyInput').value = '';
+      document.getElementById('txPriceInput').value = '';
+      saveStore();
+      renderAll();
+      renderPortfolio();
+      showToast(`Đã ghi lệnh ${type === 'BUY' ? 'MUA' : 'BÁN'} ${sym} (${qty.toLocaleString('vi-VN')} CP @ ${price})`, 'success');
+    });
+
+    // AI rà soát toàn bộ danh mục (gọi Code.gs action=aiPortfolio)
+    document.getElementById('btnPfAIReview')?.addEventListener('click', async () => {
+      if (!state.holdings.length) return showToast('Thêm ít nhất 1 mã nắm giữ trước', 'error');
+      const box = document.getElementById('pfInsightBox');
+      const btn = document.getElementById('btnPfAIReview');
+      btn.disabled = true;
+      box.textContent = 'Đang gửi danh mục cho Gemini rà soát...';
+
+      const vniT = state.watchlist.find(w => w.symbol === 'VNINDEX');
+      const vniA = vniT ? analyzeTicker(vniT) : null;
+      const items = state.holdings.map(h => {
+        const t = state.watchlist.find(w => w.symbol === h.symbol);
+        const a = t ? analyzeTicker(t) : null;
+        const cur = a ? a.last.c : h.avgPrice;
+        const pnlPct = h.avgPrice ? Number((((cur - h.avgPrice) / h.avgPrice) * 100).toFixed(2)) : 0;
+        return { symbol: h.symbol, qty: h.qty, avg: h.avgPrice, cur: Number(cur.toFixed(2)), pnlPct, score: a ? a.score : null, rsi: a ? Number(a.rsi.toFixed(1)) : null };
+      });
+      if (state.gasUrl) {
+        try {
+          const payload = { vni: vniA ? { close: Number(vniA.last.c.toFixed(2)), score: vniA.score, chg: Number(vniA.changePct.toFixed(2)) } : null, items };
+          const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=aiPortfolio&payload=${encodeURIComponent(JSON.stringify(payload))}`;
+          const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+          const d = await res.json();
+          if (d?.ok && d.analysis) {
+            box.textContent = `[Gemini · ${d.model || 'AI'}]\n` + d.analysis;
+            btn.disabled = false;
+            return;
+          }
+          box.textContent = `⚠️ ${d?.error || 'Hãy cập nhật Code.gs mới để bật AI rà soát toàn danh mục.'}`;
+        } catch (e) {
+          box.textContent = `⚠️ Lỗi kết nối Code.gs: ${e.message}`;
+        }
+      } else {
+        box.textContent = 'Chưa cấu hình URL Code.gs trong Cài đặt.';
+      }
+      btn.disabled = false;
+    });
+
+    // Sync Portfolio & Journal 2-way with Google Sheets
+    document.getElementById('btnPfPushSheet')?.addEventListener('click', async () => {
+      if (!state.gasUrl) return showToast('Chưa gắn URL Code.gs', 'error');
+      try {
+        const dataStr = JSON.stringify({ holdings: state.holdings, txHistory: state.txHistory, journal: state.journal });
+        const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=savePortfolio&data=${encodeURIComponent(dataStr)}`;
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        const d = await res.json();
+        if (d?.ok) showToast('Đã lưu Danh mục & Nhật ký lên Google Sheets!', 'success');
+        else showToast(`Chưa lưu được: ${d?.error || 'cập nhật Code.gs mới'}`, 'error');
+      } catch (e) {
+        showToast('Lỗi mạng khi đẩy lên Sheets', 'error');
+      }
+    });
+
+    document.getElementById('btnPfPullSheet')?.addEventListener('click', async () => {
+      if (!state.gasUrl) return showToast('Chưa gắn URL Code.gs', 'error');
+      try {
+        const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=getPortfolio`;
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        const d = await res.json();
+        if (d?.ok) {
+          if (Array.isArray(d.holdings)) state.holdings = d.holdings;
+          if (Array.isArray(d.txHistory)) state.txHistory = d.txHistory;
+          if (Array.isArray(d.journal)) state.journal = d.journal;
+          saveStore();
+          renderPortfolio();
+          renderJournal();
+          showToast('Đã tải Danh mục & Nhật ký từ Google Sheets!', 'success');
+        } else {
+          showToast(`Chưa tải được: ${d?.error || 'cập nhật Code.gs mới'}`, 'error');
+        }
+      } catch (e) {
+        showToast('Lỗi mạng khi tải từ Sheets', 'error');
+      }
+    });
+
+    // JSON Backup & Restore
+    document.getElementById('btnExportBackup')?.addEventListener('click', () => {
+      const backup = {
+        app: 'VNStock Pulse',
+        exportedAt: new Date().toISOString(),
+        watchlist: state.watchlist.map(w => ({ symbol: w.symbol, exchange: w.exchange, name: w.name, group: w.group || 'Khác', isIndex: !!w.isIndex })),
+        holdings: state.holdings,
+        txHistory: state.txHistory,
+        alerts: state.alerts,
+        journal: state.journal,
+        ntfyTopic: state.ntfyTopic,
+        autoSync: state.autoSync,
+        netFeeMode: state.netFeeMode,
+        theme: state.theme,
+        largeText: state.largeText
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `vnstock-pulse-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Đã xuất file sao lưu .json!', 'success');
+    });
+
+    document.getElementById('inputImportBackup')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const b = JSON.parse(String(reader.result || '{}'));
+          if (Array.isArray(b.watchlist) && b.watchlist.length) {
+            state.watchlist = b.watchlist.map(m => {
+              const def = DEFAULT_META.find(d => d.symbol === m.symbol);
+              return buildSampleTicker({ ...(def || {}), ...m });
+            });
+          }
+          if (Array.isArray(b.holdings)) state.holdings = b.holdings;
+          if (Array.isArray(b.txHistory)) state.txHistory = b.txHistory;
+          if (b.alerts && typeof b.alerts === 'object') state.alerts = b.alerts;
+          if (Array.isArray(b.journal)) state.journal = b.journal;
+          if (typeof b.ntfyTopic === 'string') state.ntfyTopic = b.ntfyTopic;
+          if (typeof b.autoSync === 'boolean') state.autoSync = b.autoSync;
+          if (typeof b.netFeeMode === 'boolean') state.netFeeMode = b.netFeeMode;
+          if (b.theme) state.theme = b.theme;
+          if (typeof b.largeText === 'boolean') state.largeText = b.largeText;
+          saveStore();
+          applyPrefs();
+          renderAll();
+          closeModal('modalSettings');
+          showToast('Đã khôi phục dữ liệu từ file sao lưu!', 'success');
+          if (state.gasUrl) syncFromGAS();
+        } catch (err) {
+          showToast('File sao lưu không hợp lệ', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
 
     // Handle Android Home Screen Shortcut actions (?shortcut=...)
     function handleShortcutParam() {
