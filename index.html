@@ -3975,39 +3975,123 @@
       btn.disabled = false;
     });
 
-    // Sync Portfolio & Journal 2-way with Google Sheets
+    // Helpers chuẩn hóa dữ liệu danh mục / lịch sử lệnh khi đồng bộ Sheets
+    function parseVNNum(v) {
+      if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+      if (v === null || v === undefined) return NaN;
+      const cleaned = String(v).trim().replace(/\s+/g, '').replace(/,/g, '.');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function normalizeHolding(h) {
+      if (!h || typeof h !== 'object') return null;
+      const symbol = String(h.symbol || h.code || '').trim().toUpperCase();
+      const qty = Math.round(parseVNNum(h.qty ?? h.quantity ?? h.sl));
+      let avgPrice = parseVNNum(h.avgPrice ?? h.avg ?? h.price ?? h.costPrice);
+      if (!symbol || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(avgPrice) || avgPrice <= 0) return null;
+      // Quy đổi an toàn nếu người dùng hoặc Sheet cũ lưu giá đơn vị VND (vd: 28500 -> 28.5)
+      if (avgPrice >= 1000) avgPrice = Number((avgPrice / 1000).toFixed(3));
+      return { symbol, qty, avgPrice: Number(avgPrice.toFixed(3)) };
+    }
+
+    function normalizeTx(tx) {
+      if (!tx || typeof tx !== 'object') return null;
+      const type = String(tx.type || 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
+      const symbol = String(tx.symbol || '').trim().toUpperCase();
+      const qty = Math.round(parseVNNum(tx.qty));
+      let price = parseVNNum(tx.price);
+      if (!symbol || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return null;
+      if (price >= 1000) price = Number((price / 1000).toFixed(3));
+      const dateRaw = String(tx.date || '').trim();
+      const date = /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw.slice(0, 10) : new Date().toISOString().slice(0, 10);
+      return { type, symbol, qty, price: Number(price.toFixed(3)), date };
+    }
+
+    // Sync Portfolio & Journal 2-way with Google Sheets (POST tránh giới hạn URL GET)
     document.getElementById('btnPfPushSheet')?.addEventListener('click', async () => {
       if (!state.gasUrl) return showToast('Chưa gắn URL Code.gs', 'error');
+      const cleanHoldings = state.holdings.map(normalizeHolding).filter(Boolean);
+      const cleanTx = state.txHistory.map(normalizeTx).filter(Boolean);
+      const cleanJournal = Array.isArray(state.journal) ? state.journal : [];
+      const payload = {
+        action: 'savePortfolio',
+        holdings: cleanHoldings,
+        txHistory: cleanTx,
+        journal: cleanJournal
+      };
+      const payloadStr = JSON.stringify(payload);
       try {
-        const dataStr = JSON.stringify({ holdings: state.holdings, txHistory: state.txHistory, journal: state.journal });
-        const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=savePortfolio&data=${encodeURIComponent(dataStr)}`;
-        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
-        const d = await res.json();
-        if (d?.ok) showToast('Đã lưu Danh mục & Nhật ký lên Google Sheets!', 'success');
-        else showToast(`Chưa lưu được: ${d?.error || 'cập nhật Code.gs mới'}`, 'error');
+        // Dùng POST text/plain để tránh CORS preflight & không bị cắt URL khi dữ liệu dài
+        const res = await fetch(state.gasUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payloadStr
+        });
+        let d = null;
+        try { d = await res.json(); } catch (_) {}
+        if (d?.ok) {
+          showToast(`Đã lưu ${cleanHoldings.length} mã, ${cleanTx.length} lệnh, ${cleanJournal.length} nhật ký lên Sheets!`, 'success');
+          return;
+        }
+        // Fallback GET nếu Code.gs cũ chưa có doPost và payload còn ngắn
+        const compactStr = JSON.stringify({ holdings: cleanHoldings, txHistory: cleanTx, journal: cleanJournal });
+        if (compactStr.length < 1800) {
+          const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=savePortfolio&data=${encodeURIComponent(compactStr)}`;
+          const r2 = await fetch(url, { method: 'GET', redirect: 'follow' });
+          const d2 = await r2.json();
+          if (d2?.ok) {
+            showToast(`Đã lưu ${cleanHoldings.length} mã, ${cleanTx.length} lệnh lên Sheets (khuyên cập nhật Code.gs mới để dùng POST)!`, 'success');
+            return;
+          }
+          showToast(`Chưa lưu được: ${d2?.error || d?.error || 'cập nhật Code.gs mới'}`, 'error');
+        } else {
+          showToast(`Dữ liệu lớn (${compactStr.length} ký tự) — hãy cập nhật Code.gs mới có doPost rồi lưu lại!`, 'error');
+        }
       } catch (e) {
-        showToast('Lỗi mạng khi đẩy lên Sheets', 'error');
+        showToast('Lỗi mạng khi đẩy lên Sheets — kiểm tra lại Code.gs mới', 'error');
       }
     });
 
     document.getElementById('btnPfPullSheet')?.addEventListener('click', async () => {
       if (!state.gasUrl) return showToast('Chưa gắn URL Code.gs', 'error');
       try {
-        const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=getPortfolio`;
+        const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=getPortfolio&_ts=${Date.now()}`;
         const res = await fetch(url, { method: 'GET', redirect: 'follow' });
         const d = await res.json();
-        if (d?.ok) {
-          if (Array.isArray(d.holdings)) state.holdings = d.holdings;
-          if (Array.isArray(d.txHistory)) state.txHistory = d.txHistory;
-          if (Array.isArray(d.journal)) state.journal = d.journal;
-          saveStore();
-          renderAll();
-          renderPortfolio();
-          renderJournal();
-          showToast('Đã tải Danh mục & Nhật ký từ Google Sheets!', 'success');
-        } else {
-          showToast(`Chưa tải được: ${d?.error || 'cập nhật Code.gs mới'}`, 'error');
+        if (!d?.ok) {
+          return showToast(`Chưa tải được: ${d?.error || 'cập nhật Code.gs mới'}`, 'error');
         }
+        const incomingHoldings = Array.isArray(d.holdings) ? d.holdings.map(normalizeHolding).filter(Boolean) : [];
+        const incomingTx = Array.isArray(d.txHistory) ? d.txHistory.map(normalizeTx).filter(Boolean) : [];
+        const incomingJournal = Array.isArray(d.journal) ? d.journal : [];
+
+        // Không âm thầm xóa sạch danh mục trên máy nếu trên Sheet chưa có dữ liệu
+        if (incomingHoldings.length === 0 && state.holdings.length > 0) {
+          const okOverwrite = confirm(`Google Sheets đang trả về 0 mã nắm giữ, trong khi trên máy bạn đang có ${state.holdings.length} mã. Bạn có chắc muốn ghi đè không?`);
+          if (!okOverwrite) return;
+        }
+
+        state.holdings = incomingHoldings;
+        state.txHistory = incomingTx;
+        state.journal = incomingJournal;
+
+        // Tự thêm các mã đang nắm giữ còn thiếu vào Watchlist để không bị Lãi/Lỗ = 0 đ
+        let addedMissing = 0;
+        state.holdings.forEach(h => {
+          if (!state.watchlist.some(w => w.symbol === h.symbol)) {
+            state.watchlist.push(buildSampleTicker({ symbol: h.symbol, exchange: 'HOSE', name: `Mã ${h.symbol}`, group: 'Khác', isIndex: false }));
+            addedMissing++;
+          }
+        });
+
+        saveStore();
+        renderAll();
+        renderPortfolio();
+        renderJournal();
+        showToast(`Đã tải ${incomingHoldings.length} mã, ${incomingTx.length} lệnh, ${incomingJournal.length} nhật ký từ Sheets!`, 'success');
+        if (addedMissing > 0) syncFromGAS();
       } catch (e) {
         showToast('Lỗi mạng khi tải từ Sheets', 'error');
       }
