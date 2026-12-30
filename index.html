@@ -1185,6 +1185,14 @@
           ntfyTopic: state.ntfyTopic,
           privacyMode: state.privacyMode,
           netFeeMode: state.netFeeMode,
+          pinnedSymbols: state.pinnedSymbols,
+          compactMode: state.compactMode,
+          customTab: state.customTab,
+          themeMode: state.themeMode,
+          cashBalance: state.cashBalance,
+          equityHistory: state.equityHistory,
+          aiHistory: state.aiHistory,
+          customLists: state.customLists,
           holdings: state.holdings,
           txHistory: state.txHistory,
           journal: state.journal,
@@ -1299,6 +1307,16 @@
       ntfyTopic: saved?.ntfyTopic || '',
       privacyMode: !!saved?.privacyMode,
       netFeeMode: !!saved?.netFeeMode,
+      pinnedSymbols: Array.isArray(saved?.pinnedSymbols) ? saved.pinnedSymbols : [],
+      compactMode: !!saved?.compactMode,
+      customTab: saved?.customTab || 'all',
+      themeMode: saved?.themeMode || (saved?.theme === 'light' ? 'light' : 'dark'),
+      cashBalance: Number(saved?.cashBalance) || 0,
+      equityHistory: Array.isArray(saved?.equityHistory) ? saved.equityHistory : [],
+      aiHistory: (saved?.aiHistory && typeof saved.aiHistory === 'object') ? saved.aiHistory : {},
+      customLists: (saved?.customLists && typeof saved.customLists === 'object') ? saved.customLists : { watch: [], longterm: [] },
+      focusMode: false,
+      newsCache: null,
       holdings: Array.isArray(saved?.holdings) ? saved.holdings : [],
       txHistory: Array.isArray(saved?.txHistory) ? saved.txHistory : [],
       journal: Array.isArray(saved?.journal) ? saved.journal : [],
@@ -2208,6 +2226,88 @@
             drawLine(rsLine, 'rgba(148,163,184,0.85)', 1.5);
             ctx.restore();
           }
+        }
+      }
+
+      // #23 Avg Price Line + #24 Target/Stop Lines + #25 BUY/SELL Markers + #28 Pattern Badge
+      if (!ticker.isIndex) {
+        const hLine = (val, color, label, alignRight) => {
+          if (!Number.isFinite(val) || val <= 0) return;
+          if (val < minP * 0.92 || val > maxP * 1.08) return;
+          const yy = Math.max(padT + 8, Math.min(H - padB - 8, yOf(val)));
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(padL, yy);
+          ctx.lineTo(W - padR, yy);
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.textAlign = alignRight ? 'right' : 'left';
+          ctx.fillText(label, alignRight ? (W - padR - 4) : (padL + 4), yy - 3);
+          ctx.restore();
+        };
+        const heldObj = state.holdings.find(x => x.symbol === ticker.symbol);
+        if (heldObj && heldObj.avgPrice > 0) {
+          hLine(heldObj.avgPrice, '#22D3EE', `Giá TB ${heldObj.avgPrice}`, false);
+        }
+        const alObj = state.alerts[ticker.symbol];
+        if (alObj) {
+          const tg = parseFloat(alObj.target);
+          const st = parseFloat(alObj.stop);
+          if (tg > 0) hLine(tg, '#10B981', `MT ${tg}`, true);
+          if (st > 0) hLine(st, '#F43F5E', `CL ${st}`, true);
+        }
+        // #25 BUY / SELL markers on matching dates
+        const txs = (state.txHistory || []).filter(tx => tx.symbol === ticker.symbol);
+        if (txs.length) {
+          txs.forEach(tx => {
+            const idx = bars.findIndex(b => b.t === tx.date);
+            if (idx < 0) return;
+            const bx = xOf(idx);
+            const isBuy = tx.type === 'BUY';
+            const by = isBuy ? Math.min(H - padB - 4, yOf(bars[idx].l) + 10) : Math.max(padT + 10, yOf(bars[idx].h) - 10);
+            ctx.save();
+            ctx.fillStyle = isBuy ? '#10B981' : '#F43F5E';
+            ctx.beginPath();
+            if (isBuy) {
+              ctx.moveTo(bx, by - 6); ctx.lineTo(bx - 5, by + 3); ctx.lineTo(bx + 5, by + 3);
+            } else {
+              ctx.moveTo(bx, by + 6); ctx.lineTo(bx - 5, by - 3); ctx.lineTo(bx + 5, by - 3);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          });
+        }
+      }
+      // #28 Latest Candle Pattern Badge directly on last candle
+      if (bars.length >= 2) {
+        const lastIdx = bars.length - 1;
+        const lb = bars[lastIdx];
+        const pb = bars[lastIdx - 1];
+        const rng = Math.max(0.001, lb.h - lb.l);
+        const body = Math.abs(lb.c - lb.o);
+        const uWick = lb.h - Math.max(lb.o, lb.c);
+        const lWick = Math.min(lb.o, lb.c) - lb.l;
+        let patLbl = '';
+        let patCol = '#94A3B8';
+        if (body / rng <= 0.12) { patLbl = 'Doji'; patCol = '#F59E0B'; }
+        else if (lWick >= body * 2 && uWick <= body * 0.6) { patLbl = 'Búa'; patCol = '#10B981'; }
+        else if (uWick >= body * 2 && lWick <= body * 0.6) { patLbl = 'Sao băng'; patCol = '#F43F5E'; }
+        else if (lb.c > lb.o && pb.c < pb.o && lb.c >= pb.o && lb.o <= pb.c) { patLbl = 'Nhấn chìm tăng'; patCol = '#10B981'; }
+        else if (lb.c < lb.o && pb.c > pb.o && lb.o >= pb.c && lb.c <= pb.o) { patLbl = 'Nhấn chìm giảm'; patCol = '#F43F5E'; }
+        if (patLbl) {
+          const lx = Math.min(W - padR - 26, xOf(lastIdx));
+          const ly = Math.max(padT + 14, yOf(lb.h) - 10);
+          ctx.save();
+          ctx.fillStyle = patCol;
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(patLbl, lx, ly);
+          ctx.restore();
         }
       }
 
@@ -4263,5 +4363,1049 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   </script>
+
+  <!-- ================= PRO UX/UI UPGRADE SUITE ================= -->
+  <style>
+    /* #5 OLED Pure Black Theme */
+    body.theme-oled, html.theme-oled body { background: #000000 !important; color: #f8fafc !important; }
+    body.theme-oled header, body.theme-oled .glass, body.theme-oled [class*="bg-[#070B14]"], body.theme-oled [class*="bg-slate-950"], body.theme-oled [class*="bg-slate-900"] {
+      background-color: #050507 !important;
+      border-color: rgba(255,255,255,0.12) !important;
+    }
+    /* #41 Skeleton Shimmer */
+    .sk-shimmer {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.11) 50%, rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: skMove 1.3s ease-in-out infinite;
+      border-radius: 0.75rem;
+    }
+    @keyframes skMove { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    /* #48 Focus Mode / Clean Screenshot */
+    body.focus-mode header .pro-hide-focus,
+    body.focus-mode #proTopPnLBar,
+    body.focus-mode #proFloatingBar,
+    body.focus-mode #mobileNavBar { display: none !important; }
+    body.focus-mode main { max-width: 1100px !important; margin: 0 auto !important; }
+    /* #11 Compact Watchlist Row */
+    .wl-compact-row {
+      display: grid;
+      grid-template-columns: 1.2fr 60px 0.9fr 0.85fr auto;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(15,23,42,0.72);
+      border: 1px solid rgba(255,255,255,0.07);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .wl-compact-row.active { border-color: rgba(6,182,212,0.55); background: rgba(6,182,212,0.1); }
+    /* Floating quick bar for S24 Ultra (#4 Search, #51 News, #50 Health) */
+    #proFloatingBar {
+      position: fixed;
+      right: 12px;
+      bottom: 84px;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #proFloatingBar button {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(12px);
+      transition: transform 0.15s ease;
+    }
+    #proFloatingBar button:active { transform: scale(0.92); }
+    /* #15 VN Price Colors */
+    .vn-ceil { color: #c084fc !important; }
+    .vn-up { color: #34d399 !important; }
+    .vn-ref { color: #fbbf24 !important; }
+    .vn-down { color: #fb7185 !important; }
+    .vn-floor { color: #22d3ee !important; }
+    /* #42 AI Cards */
+    .ai-card-grid { display: grid; gap: 8px; }
+    .ai-card { border-radius: 10px; padding: 9px 11px; border: 1px solid rgba(255,255,255,0.08); font-size: 12px; line-height: 1.5; }
+    .ai-card-trend { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.28); }
+    .ai-card-mom { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.28); }
+    .ai-card-bull { background: rgba(168,85,247,0.08); border-color: rgba(168,85,247,0.28); }
+    .ai-card-risk { background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.28); }
+    .ai-card-note { background: rgba(148,163,184,0.07); border-color: rgba(148,163,184,0.22); }
+  </style>
+
+  <!-- #4 #50 #51 Floating Action Cluster (S24 Ultra Friendly) -->
+  <div id="proFloatingBar" aria-label="Phím tắt nhanh">
+    <button type="button" id="btnProSearch" title="Tìm nhanh (Cmd/Ctrl+K)" class="bg-slate-900/90 text-cyan-300"><i data-lucide="search" class="w-4 h-4"></i></button>
+    <button type="button" id="btnProNews" title="Tin tức & Tác động danh mục" class="bg-indigo-600/90 text-white"><i data-lucide="newspaper" class="w-4 h-4"></i></button>
+    <button type="button" id="btnProHealth" title="Kiểm tra kết nối" class="bg-slate-900/90 text-emerald-300"><i data-lucide="activity" class="w-4 h-4"></i></button>
+  </div>
+
+  <!-- #4 Command Palette / Quick Search Modal -->
+  <div id="modalCmdPalette" class="fixed inset-0 z-[70] hidden items-start justify-center pt-16 sm:pt-24 bg-black/75 backdrop-blur-sm p-3">
+    <div class="w-full max-w-lg rounded-2xl bg-[#0B1220] border border-white/15 shadow-2xl overflow-hidden">
+      <div class="flex items-center gap-2 px-3.5 py-2.5 border-b border-white/10">
+        <i data-lucide="search" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+        <input id="cmdSearchInput" type="text" placeholder="Tìm mã CP, thuật ngữ hoặc lệnh nhanh (VD: FPT, RSI, Danh mục, Tin tức)..." class="w-full bg-transparent text-sm text-white outline-none placeholder-slate-500" />
+        <button type="button" data-close="modalCmdPalette" class="close-modal p-1 rounded hover:bg-white/10 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="cmdResults" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- #50 Connection Health Check Drawer -->
+  <div id="modalHealth" class="fixed inset-0 z-[65] hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-3">
+    <div class="w-full max-w-md rounded-2xl bg-[#0B1220] border border-white/15 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <div class="flex items-center gap-2">
+          <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+          <h3 class="font-bold text-sm text-white">Trung tâm trạng thái kết nối</h3>
+        </div>
+        <button type="button" data-close="modalHealth" class="close-modal p-1 rounded hover:bg-white/10 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 space-y-2.5 text-xs">
+        <div id="healthList" class="space-y-2"></div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" id="btnRunHealthCheck" class="flex-1 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-semibold">Kiểm tra tất cả ngay</button>
+          <button type="button" id="btnTestMorningNtfy" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-semibold">Test tin sáng 08:45</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- #51 Market News & Portfolio Impact Modal -->
+  <div id="modalNewsImpact" class="fixed inset-0 z-[65] hidden items-end sm:items-center justify-center bg-black/78 backdrop-blur-sm p-2 sm:p-4">
+    <div class="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl bg-[#0B1220] border border-white/15 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="newspaper" class="w-4 h-4 text-indigo-400"></i>
+          <h3 class="font-bold text-sm text-white">Tin tức thị trường & Tác động danh mục</h3>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnRefreshNews" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-[10px] font-semibold text-indigo-200">Cập nhật tin</button>
+          <button type="button" id="btnNewsAI" class="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-[10px] font-semibold text-purple-200">AI đánh giá tác động</button>
+          <button type="button" data-close="modalNewsImpact" class="close-modal p-1 rounded hover:bg-white/10 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+      <div class="p-3 sm:p-4 overflow-y-auto space-y-3 text-xs flex-1">
+        <div id="newsImpactSummary" class="rounded-xl p-3 bg-indigo-500/10 border border-indigo-500/25 text-slate-200 leading-relaxed whitespace-pre-line">
+          Bấm <strong>Cập nhật tin</strong> để lấy tin mới nhất liên quan đến VN-Index và các mã bạn đang nắm giữ, kèm phân tích tác động tích cực/tiêu cực.
+        </div>
+        <div id="newsFilterBar" class="flex flex-wrap gap-1.5"></div>
+        <div id="newsList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- #15 VN Standard Price Color ----------
+      window.vnPriceColorClass = function(chgPct, isIndex) {
+        if (isIndex) return chgPct > 0 ? 'vn-up' : (chgPct < 0 ? 'vn-down' : 'vn-ref');
+        if (chgPct >= 6.8) return 'vn-ceil';
+        if (chgPct <= -6.8) return 'vn-floor';
+        if (chgPct > 0.05) return 'vn-up';
+        if (chgPct < -0.05) return 'vn-down';
+        return 'vn-ref';
+      };
+
+      // ---------- #14 Live VN Session Status ----------
+      function getVNSessionInfo() {
+        const now = new Date();
+        const vn = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+        const day = vn.getDay();
+        const hm = vn.getHours() * 60 + vn.getMinutes();
+        if (day === 0 || day === 6) return { label: 'Cuối tuần', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/30', dot: 'bg-slate-400' };
+        if (hm >= 540 && hm < 555) return { label: 'ATO', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', dot: 'bg-amber-400 animate-pulse' };
+        if (hm >= 555 && hm <= 690) return { label: 'Khớp liên tục', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: 'bg-emerald-400 animate-pulse' };
+        if (hm > 690 && hm < 780) return { label: 'Nghỉ trưa', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30', dot: 'bg-cyan-400' };
+        if (hm >= 780 && hm < 870) return { label: 'Khớp liên tục', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: 'bg-emerald-400 animate-pulse' };
+        if (hm >= 870 && hm <= 885) return { label: 'ATC', cls: 'bg-purple-500/15 text-purple-300 border-purple-500/30', dot: 'bg-purple-400 animate-pulse' };
+        return { label: 'Đóng cửa', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/30', dot: 'bg-slate-400' };
+      }
+
+      // ---------- #5 Theme Mode (Dark / OLED / Light / Auto) ----------
+      function applyProThemeMode(mode) {
+        state.themeMode = mode || state.themeMode || 'dark';
+        const sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        const resolved = state.themeMode === 'auto' ? (sysLight ? 'light' : 'dark') : state.themeMode;
+        document.body.classList.remove('theme-oled');
+        document.documentElement.classList.remove('theme-oled');
+        if (resolved === 'oled') {
+          state.theme = 'dark';
+          document.body.classList.remove('light-theme');
+          document.body.classList.add('theme-oled');
+          document.documentElement.classList.add('theme-oled');
+        } else if (resolved === 'light') {
+          state.theme = 'light';
+          document.body.classList.add('light-theme');
+        } else {
+          state.theme = 'dark';
+          document.body.classList.remove('light-theme');
+        }
+        const btn = document.getElementById('btnProThemeCycle');
+        if (btn) {
+          const map = { dark: 'Tối', oled: 'OLED', light: 'Sáng', auto: 'Tự động' };
+          btn.textContent = map[state.themeMode] || 'Tối';
+        }
+        saveStore();
+      }
+
+      // ---------- #7 Undo Toast ----------
+      let lastUndoFn = null;
+      const origShowToast = window.showToast;
+      window.pushUndoToast = function(msg, undoFn) {
+        lastUndoFn = undoFn;
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span><span>${msg}</span><button type="button" id="btnToastUndo" class="ml-2 px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-cyan-200 font-bold text-[10px]">Hoàn tác</button>`;
+        el.classList.remove('hidden');
+        document.getElementById('btnToastUndo')?.addEventListener('click', () => {
+          if (typeof lastUndoFn === 'function') { lastUndoFn(); lastUndoFn = null; }
+          el.classList.add('hidden');
+          origShowToast('Đã hoàn tác thao tác!', 'success');
+        });
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => { el.classList.add('hidden'); lastUndoFn = null; }, 5200);
+      };
+
+      // ---------- #31 Header Controls + Top 2-Line Portfolio P&L Bar ----------
+      function injectHeaderAndTopBar() {
+        const hdr = document.querySelector('header');
+        if (!hdr || document.getElementById('proTopPnLBar')) return;
+
+        // Add Session Status (#14), Theme Cycle (#5), Focus Mode (#48) pill strip under header
+        const bar = document.createElement('div');
+        bar.id = 'proTopPnLBar';
+        bar.className = 'max-w-7xl mx-auto px-3 sm:px-4 pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]';
+        bar.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="proSessionBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-semibold"></span>
+            <button type="button" id="btnProThemeCycle" title="Đổi chế độ Tối / OLED / Sáng / Tự động" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold">Tối</button>
+            <button type="button" id="btnProFocusMode" title="Chế độ chụp màn hình sạch (Focus Mode)" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold">Focus</button>
+            <button type="button" id="btnProNewsInline" class="px-2 py-0.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-200 font-semibold">Tin tức & Tác động</button>
+          </div>
+          <button type="button" id="btnProPnLSummary" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 tabular-nums transition">
+            <span class="text-slate-400">NAV:</span><strong id="proNavText" class="text-white">0 đ</strong>
+            <span class="text-slate-600">|</span>
+            <span class="text-slate-400">Lãi/Lỗ:</span><strong id="proPnLText" class="text-emerald-400">0 đ (0%)</strong>
+          </button>
+        `;
+        hdr.insertAdjacentElement('afterend', bar);
+
+        // Bind events
+        document.getElementById('btnProThemeCycle')?.addEventListener('click', () => {
+          const order = ['dark', 'oled', 'light', 'auto'];
+          const next = order[(order.indexOf(state.themeMode) + 1) % order.length];
+          applyProThemeMode(next);
+          if (typeof renderChart === 'function') renderChart();
+          showToast(`Giao diện: ${next.toUpperCase()}`, 'info');
+        });
+        document.getElementById('btnProFocusMode')?.addEventListener('click', () => {
+          state.focusMode = !state.focusMode;
+          document.body.classList.toggle('focus-mode', state.focusMode);
+          const b = document.getElementById('btnProFocusMode');
+          if (b) b.textContent = state.focusMode ? 'Thoát Focus' : 'Focus';
+          if (state.focusMode) showToast('Đang bật Focus Mode (bấm ESC hoặc nút Thoát Focus để tắt)', 'info');
+        });
+        document.getElementById('btnProNewsInline')?.addEventListener('click', openNewsModal);
+        document.getElementById('btnProPnLSummary')?.addEventListener('click', () => {
+          if (typeof openPortfolioModal === 'function') openPortfolioModal();
+        });
+      }
+
+      function updateSessionAndTopPnL() {
+        const sBadge = document.getElementById('proSessionBadge');
+        if (sBadge) {
+          const info = getVNSessionInfo();
+          sBadge.className = `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-semibold ${info.cls}`;
+          sBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${info.dot}"></span>${info.label}`;
+        }
+        // #31 & #40 NAV + Cash Balance
+        let cost = 0, val = 0;
+        (state.holdings || []).forEach(h => {
+          const t = state.watchlist.find(w => w.symbol === h.symbol);
+          const cur = (t && t.bars?.length) ? t.bars[t.bars.length - 1].c : h.avgPrice;
+          cost += h.qty * h.avgPrice * 1000;
+          val += h.qty * cur * 1000;
+        });
+        const cash = Number(state.cashBalance) || 0;
+        const nav = val + cash;
+        const pnl = val - cost;
+        const pct = cost > 0 ? (pnl / cost) * 100 : 0;
+
+        // #32 Record Equity Curve daily snapshot
+        if (nav > 0) {
+          const today = new Date().toISOString().slice(0, 10);
+          if (!Array.isArray(state.equityHistory)) state.equityHistory = [];
+          const existing = state.equityHistory.find(e => e.d === today);
+          if (existing) { existing.nav = Math.round(nav); existing.cost = Math.round(cost + cash); }
+          else {
+            state.equityHistory.push({ d: today, nav: Math.round(nav), cost: Math.round(cost + cash) });
+            if (state.equityHistory.length > 90) state.equityHistory = state.equityHistory.slice(-90);
+          }
+        }
+
+        const navEl = document.getElementById('proNavText');
+        const pnlEl = document.getElementById('proPnLText');
+        if (navEl) navEl.textContent = fmtVNDPlain(nav);
+        if (pnlEl) {
+          pnlEl.textContent = `${fmtVND(pnl)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+          pnlEl.className = pnl > 0 ? 'text-emerald-400' : (pnl < 0 ? 'text-rose-400' : 'text-slate-200');
+        }
+      }
+
+      // ---------- #11 Compact Mode, #12 Pin, #18 Sub-tabs, #19 Breadth Counter ----------
+      function injectWatchlistProControls() {
+        const wl = document.getElementById('watchlistContainer');
+        if (!wl || document.getElementById('proWlControls')) return;
+        const ctrl = document.createElement('div');
+        ctrl.id = 'proWlControls';
+        ctrl.className = 'mb-2 space-y-1.5';
+        ctrl.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-[10px]">
+            <div id="proBreadthBar" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/10 tabular-nums"></div>
+            <button type="button" id="btnToggleCompact" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 font-semibold text-slate-200">Siêu gọn</button>
+          </div>
+          <div id="proSubTabs" class="flex flex-wrap gap-1 text-[10px]">
+            <button type="button" data-ptab="all" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-cyan-500/20 text-cyan-200 font-semibold">Tất cả</button>
+            <button type="button" data-ptab="held" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-slate-300">Đang giữ</button>
+            <button type="button" data-ptab="pin" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-slate-300">★ Đã ghim</button>
+            <button type="button" data-ptab="watch" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-slate-300">Canh mua</button>
+            <button type="button" data-ptab="longterm" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-slate-300">Dài hạn</button>
+          </div>
+        `;
+        wl.parentNode.insertBefore(ctrl, wl);
+
+        document.getElementById('btnToggleCompact')?.addEventListener('click', () => {
+          state.compactMode = !state.compactMode;
+          const b = document.getElementById('btnToggleCompact');
+          if (b) b.textContent = state.compactMode ? 'Dạng thẻ' : 'Siêu gọn';
+          saveStore();
+          enhanceWatchlistUI();
+        });
+        ctrl.querySelectorAll('.pro-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.customTab = btn.dataset.ptab;
+            ctrl.querySelectorAll('.pro-tab').forEach(x => {
+              const act = x.dataset.ptab === state.customTab;
+              x.className = `pro-tab px-2 py-0.5 rounded-full border border-white/10 font-semibold ${act ? 'bg-cyan-500/20 text-cyan-200' : 'bg-white/[0.04] text-slate-300'}`;
+            });
+            saveStore();
+            enhanceWatchlistUI();
+          });
+        });
+      }
+
+      function enhanceWatchlistUI() {
+        const wl = document.getElementById('watchlistContainer');
+        if (!wl) return;
+        const bEl = document.getElementById('proBreadthBar');
+        if (bEl) {
+          let up = 0, down = 0, ref = 0;
+          state.watchlist.filter(w => !w.isIndex).forEach(t => {
+            const bars = t.bars || [];
+            if (bars.length < 2) return;
+            const c = bars[bars.length - 1].c, p = bars[bars.length - 2].c;
+            const chg = p ? ((c - p) / p) * 100 : 0;
+            if (chg > 0.05) up++; else if (chg < -0.05) down++; else ref++;
+          });
+          bEl.innerHTML = `<span class="text-emerald-400 font-bold">${up} xanh</span><span class="text-slate-600">·</span><span class="text-rose-400 font-bold">${down} đỏ</span><span class="text-slate-600">·</span><span class="text-amber-300 font-bold">${ref} TC</span>`;
+        }
+
+        const btnC = document.getElementById('btnToggleCompact');
+        if (btnC) btnC.textContent = state.compactMode ? 'Dạng thẻ' : 'Siêu gọn';
+
+        const pinned = state.pinnedSymbols || [];
+        const watchList = (state.customLists && Array.isArray(state.customLists.watch)) ? state.customLists.watch : [];
+        const longList = (state.customLists && Array.isArray(state.customLists.longterm)) ? state.customLists.longterm : [];
+
+        // Build filtered list for sub-tabs + compact view
+        if (state.compactMode || state.customTab !== 'all') {
+          let items = state.watchlist.slice();
+          if (state.customTab === 'held') items = items.filter(t => state.holdings.some(h => h.symbol === t.symbol));
+          else if (state.customTab === 'pin') items = items.filter(t => pinned.includes(t.symbol));
+          else if (state.customTab === 'watch') items = items.filter(t => watchList.includes(t.symbol));
+          else if (state.customTab === 'longterm') items = items.filter(t => longList.includes(t.symbol));
+
+          // Always pinned first (#12)
+          items.sort((a, b) => (pinned.includes(b.symbol) ? 1 : 0) - (pinned.includes(a.symbol) ? 1 : 0));
+
+          if (state.compactMode) {
+            wl.innerHTML = items.map(t => {
+              const a = analyzeTicker(t);
+              const col = window.vnPriceColorClass(a.changePct, t.isIndex);
+              const isPin = pinned.includes(t.symbol);
+              const held = state.holdings.find(h => h.symbol === t.symbol);
+              const al = state.alerts[t.symbol] || {};
+              const nearSup = !t.isIndex && a.support > 0 && Math.abs(a.last.c - a.support) / a.support <= 0.02;
+              const hitTg = parseFloat(al.target) > 0 && a.last.c >= parseFloat(al.target);
+              const hitSt = parseFloat(al.stop) > 0 && a.last.c <= parseFloat(al.stop);
+              const flag = hitTg ? 'MT' : (hitSt ? 'CL' : (nearSup ? 'HT' : ''));
+              const flagBadge = flag ? `<span class="px-1 rounded text-[9px] font-bold ${hitSt ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${flag}</span>` : '';
+              return `<div class="wl-compact-row ${state.selectedSymbol === t.symbol ? 'active' : ''}" data-pick="${t.symbol}">
+                <div class="flex items-center gap-1 min-w-0">
+                  <button type="button" data-pin="${t.symbol}" class="text-[11px] ${isPin ? 'text-amber-300' : 'text-slate-600 hover:text-amber-200'}">★</button>
+                  <strong class="text-white truncate">${t.symbol}</strong>
+                  ${held ? '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span>' : ''}
+                  ${flagBadge}
+                </div>
+                <div class="shrink-0">${sparklineSVG(t.bars.slice(-10), a.changePct >= 0)}</div>
+                <div class="text-right font-bold tabular-nums ${col}">${fmtPrice(a.last.c, t.isIndex)}</div>
+                <div class="text-right text-[10px] font-semibold tabular-nums ${col}">${a.changePct >= 0 ? '+' : ''}${a.changePct.toFixed(2)}%</div>
+                <div class="text-right text-[10px] text-slate-400 tabular-nums">${a.score}</div>
+              </div>`;
+            }).join('') || '<div class="p-4 text-center text-xs text-slate-400">Không có mã nào trong nhóm này.</div>';
+
+            wl.querySelectorAll('[data-pick]').forEach(el => {
+              el.addEventListener('click', (e) => {
+                if (e.target.closest('[data-pin]')) return;
+                state.selectedSymbol = el.dataset.pick;
+                renderAll();
+              });
+            });
+            wl.querySelectorAll('[data-pin]').forEach(btn => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                togglePinSymbol(btn.dataset.pin);
+              });
+            });
+          } else {
+            // Card mode with sub-tab filter + ★ pin button + #17 alert badge injection
+            const allowed = new Set(items.map(i => i.symbol));
+            wl.querySelectorAll('[data-symbol]').forEach(card => {
+              if (!allowed.has(card.dataset.symbol)) card.style.display = 'none';
+            });
+            injectCardBadges(wl);
+          }
+        } else {
+          injectCardBadges(wl);
+        }
+      }
+
+      function togglePinSymbol(sym) {
+        if (!Array.isArray(state.pinnedSymbols)) state.pinnedSymbols = [];
+        const i = state.pinnedSymbols.indexOf(sym);
+        if (i >= 0) state.pinnedSymbols.splice(i, 1);
+        else state.pinnedSymbols.push(sym);
+        saveStore();
+        enhanceWatchlistUI();
+      }
+
+      function injectCardBadges(wl) {
+        wl.querySelectorAll('[data-symbol]').forEach(card => {
+          const sym = card.dataset.symbol;
+          if (!sym || card.querySelector('.pro-pin-btn')) return;
+          const isPin = (state.pinnedSymbols || []).includes(sym);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `pro-pin-btn ml-1 text-[11px] ${isPin ? 'text-amber-300' : 'text-slate-500 hover:text-amber-200'}`;
+          btn.textContent = isPin ? '★' : '☆';
+          btn.title = 'Ghim mã lên đầu Watchlist';
+          btn.addEventListener('click', (e) => { e.stopPropagation(); togglePinSymbol(sym); });
+          const header = card.querySelector('strong, .font-bold');
+          if (header) header.insertAdjacentElement('afterend', btn);
+
+          // #17 Target/Stop/Support alert pill
+          const t = state.watchlist.find(w => w.symbol === sym);
+          if (t && !t.isIndex) {
+            const a = analyzeTicker(t);
+            const al = state.alerts[sym] || {};
+            const nearSup = a.support > 0 && Math.abs(a.last.c - a.support) / a.support <= 0.025;
+            const hitTg = parseFloat(al.target) > 0 && a.last.c >= parseFloat(al.target);
+            const hitSt = parseFloat(al.stop) > 0 && a.last.c <= parseFloat(al.stop);
+            if (hitTg || hitSt || nearSup) {
+              const pill = document.createElement('span');
+              pill.className = `ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${hitSt ? 'bg-rose-500/20 text-rose-300' : (hitTg ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300')}`;
+              pill.textContent = hitTg ? 'Chạm MT' : (hitSt ? 'Dưới CL' : 'Gần HT');
+              btn.insertAdjacentElement('afterend', pill);
+            }
+          }
+        });
+      }
+
+      // ---------- #9 Quick Price/Qty Pad, #32 Equity Curve, #36 Tag, #37 Filter/WinRate, #38 CSV, #40 Cash ----------
+      function injectPortfolioProTools() {
+        const pfModal = document.getElementById('modalPortfolio');
+        if (!pfModal || document.getElementById('proPortfolioExtras')) return;
+
+        // #9 Quick Qty Pad near pfQtyInput
+        const pfQty = document.getElementById('pfQtyInput');
+        if (pfQty && !document.getElementById('proQtyPad')) {
+          const pad = document.createElement('div');
+          pad.id = 'proQtyPad';
+          pad.className = 'flex flex-wrap gap-1 mt-1.5 text-[10px]';
+          pad.innerHTML = [100, 500, 1000, 2000].map(n =>
+            `<button type="button" data-qadd="${n}" class="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 text-slate-200 font-semibold">+${n.toLocaleString('vi-VN')}</button>`
+          ).join('') + `<button type="button" data-pstep="-0.1" class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold">Giá -0.1</button>
+          <button type="button" data-pstep="0.1" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">Giá +0.1</button>`;
+          pfQty.parentNode.parentNode.appendChild(pad);
+          pad.querySelectorAll('[data-qadd]').forEach(b => b.addEventListener('click', () => {
+            const cur = parseInt(pfQty.value || '0', 10) || 0;
+            pfQty.value = cur + parseInt(b.dataset.qadd, 10);
+          }));
+          pad.querySelectorAll('[data-pstep]').forEach(b => b.addEventListener('click', () => {
+            const pIn = document.getElementById('pfAvgInput');
+            if (!pIn) return;
+            const cur = parseFloat(pIn.value || '0') || 0;
+            pIn.value = Math.max(0.1, Number((cur + parseFloat(b.dataset.pstep)).toFixed(2)));
+          }));
+        }
+
+        // #40 Cash Balance + #38 CSV Export + #32 Equity Curve + #37 Tx Filter
+        const tableWrap = document.getElementById('pfTableWrap');
+        if (!tableWrap) return;
+        const box = document.createElement('div');
+        box.id = 'proPortfolioExtras';
+        box.className = 'mt-3 space-y-3';
+        box.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="rounded-xl p-3 bg-slate-950/60 border border-white/10 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-200">Tiền mặt còn lại (VND)</span>
+                <span id="proCashRatio" class="text-[10px] text-cyan-300 font-semibold tabular-nums"></span>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="proCashInput" type="number" step="100000" placeholder="VD: 50000000" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white outline-none tabular-nums" />
+                <button type="button" id="btnSaveCash" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-200 font-semibold">Lưu</button>
+              </div>
+              <div class="flex gap-1.5 pt-1">
+                <button type="button" id="btnExportCSV" class="flex-1 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 font-semibold text-[11px]">Xuất CSV / Excel</button>
+              </div>
+            </div>
+            <div class="rounded-xl p-3 bg-slate-950/60 border border-white/10">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-semibold text-slate-200">Đường tăng trưởng NAV</span>
+                <span id="proEquityStats" class="text-[10px] text-slate-400 tabular-nums"></span>
+              </div>
+              <canvas id="proEquityCanvas" width="320" height="84" class="w-full h-[84px]"></canvas>
+            </div>
+          </div>
+          <div class="rounded-xl p-3 bg-slate-950/60 border border-white/10 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold text-slate-200">Lọc lịch sử lệnh & Tag cảm xúc</span>
+              <span id="proTxWinRate" class="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-semibold text-amber-300 tabular-nums"></span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <input id="txFilterSym" type="text" placeholder="Lọc mã..." class="px-2 py-1 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]" />
+              <select id="txFilterType" class="px-2 py-1 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]">
+                <option value="ALL">Tất cả</option><option value="BUY">MUA</option><option value="SELL">BÁN</option>
+              </select>
+              <select id="txTagSelect" class="px-2 py-1 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]" title="Gắn tag cho lệnh mới sắp lưu">
+                <option value="Theo kế hoạch">Tag: Theo kế hoạch</option>
+                <option value="FOMO">Tag: FOMO</option>
+                <option value="Cắt lỗ kỷ luật">Tag: Cắt lỗ kỷ luật</option>
+                <option value="Trung bình giá">Tag: Trung bình giá</option>
+              </select>
+            </div>
+            <div id="proTxFilteredSummary" class="text-[10px] text-slate-400"></div>
+          </div>
+        `;
+        tableWrap.insertAdjacentElement('afterend', box);
+
+        const cashIn = document.getElementById('proCashInput');
+        if (cashIn) cashIn.value = state.cashBalance || '';
+
+        document.getElementById('btnSaveCash')?.addEventListener('click', () => {
+          state.cashBalance = Math.max(0, Number(cashIn.value) || 0);
+          saveStore();
+          updateSessionAndTopPnL();
+          updateEquityAndCashUI();
+          showToast('Đã lưu tiền mặt còn lại!', 'success');
+        });
+
+        // #38 CSV Export (UTF-8 BOM for Vietnamese Excel / Numbers)
+        document.getElementById('btnExportCSV')?.addEventListener('click', () => {
+          const rows = [['Loai', 'Ma', 'SoLuong', 'Gia(nghin_d)', 'Ngay', 'Tag']];
+          (state.holdings || []).forEach(h => rows.push(['NAM_GIU', h.symbol, h.qty, h.avgPrice, new Date().toISOString().slice(0, 10), '']));
+          (state.txHistory || []).forEach(tx => rows.push([tx.type, tx.symbol, tx.qty, tx.price, tx.date || '', tx.tag || '']));
+          const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `vnstock_portfolio_${new Date().toISOString().slice(0, 10)}.csv`;
+          a.click();
+          showToast('Đã xuất file CSV Danh mục & Lịch sử lệnh!', 'success');
+        });
+
+        // #36 Save emotion tag onto newly pushed tx
+        document.getElementById('btnAddTx')?.addEventListener('click', () => {
+          setTimeout(() => {
+            const tag = document.getElementById('txTagSelect')?.value || 'Theo kế hoạch';
+            if (state.txHistory.length && !state.txHistory[state.txHistory.length - 1].tag) {
+              state.txHistory[state.txHistory.length - 1].tag = tag;
+              saveStore();
+            }
+          }, 50);
+        });
+
+        ['txFilterSym', 'txFilterType'].forEach(id => {
+          document.getElementById(id)?.addEventListener('input', updateTxFilterStats);
+          document.getElementById(id)?.addEventListener('change', updateTxFilterStats);
+        });
+      }
+
+      function updateEquityAndCashUI() {
+        let val = 0;
+        (state.holdings || []).forEach(h => {
+          const t = state.watchlist.find(w => w.symbol === h.symbol);
+          const cur = (t && t.bars?.length) ? t.bars[t.bars.length - 1].c : h.avgPrice;
+          val += h.qty * cur * 1000;
+        });
+        const cash = Number(state.cashBalance) || 0;
+        const nav = val + cash;
+        const ratioEl = document.getElementById('proCashRatio');
+        if (ratioEl) {
+          const cp = nav > 0 ? ((cash / nav) * 100).toFixed(1) : '0.0';
+          const sp = nav > 0 ? ((val / nav) * 100).toFixed(1) : '0.0';
+          ratioEl.textContent = `CP ${sp}% · Tiền ${cp}%`;
+        }
+        // #32 Equity Curve canvas
+        const cv = document.getElementById('proEquityCanvas');
+        const st = document.getElementById('proEquityStats');
+        if (!cv) return;
+        const ctx = cv.getContext('2d');
+        const W = cv.width, H = cv.height;
+        ctx.clearRect(0, 0, W, H);
+        const hist = state.equityHistory || [];
+        if (!hist.length) {
+          ctx.fillStyle = '#64748B'; ctx.font = '11px Inter, sans-serif';
+          ctx.fillText('Chưa đủ điểm dữ liệu (tự ghi mỗi ngày)', 12, H / 2 + 4);
+          return;
+        }
+        const pts = hist.length === 1 ? [hist[0], hist[0]] : hist;
+        const vals = pts.map(p => p.nav);
+        const minV = Math.min(...vals) * 0.995, maxV = Math.max(...vals) * 1.005;
+        const span = Math.max(1, maxV - minV);
+        ctx.strokeStyle = vals[vals.length - 1] >= vals[0] ? '#10B981' : '#F43F5E';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = 8 + (i / (pts.length - 1)) * (W - 16);
+          const y = H - 10 - ((p.nav - minV) / span) * (H - 20);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        if (st) st.textContent = `${hist.length} phiên đã ghi`;
+      }
+
+      function updateTxFilterStats() {
+        const fs = (document.getElementById('txFilterSym')?.value || '').trim().toUpperCase();
+        const ft = document.getElementById('txFilterType')?.value || 'ALL';
+        const filtered = (state.txHistory || []).filter(tx => {
+          if (fs && !String(tx.symbol).includes(fs)) return false;
+          if (ft !== 'ALL' && tx.type !== ft) return false;
+          return true;
+        });
+        const buys = filtered.filter(t => t.type === 'BUY').length;
+        const sells = filtered.filter(t => t.type === 'SELL').length;
+        // Estimate win rate on SELL orders vs avg holding cost or current price
+        let wins = 0, closed = 0;
+        filtered.filter(t => t.type === 'SELL').forEach(tx => {
+          const buyAvgArr = (state.txHistory || []).filter(b => b.type === 'BUY' && b.symbol === tx.symbol);
+          if (buyAvgArr.length) {
+            const avg = buyAvgArr.reduce((s, b) => s + b.price * b.qty, 0) / buyAvgArr.reduce((s, b) => s + b.qty, 0);
+            closed++;
+            if (tx.price >= avg) wins++;
+          }
+        });
+        const wr = closed > 0 ? `${Math.round((wins / closed) * 100)}% thắng (${wins}/${closed})` : 'Chưa có lệnh chốt';
+        const wrEl = document.getElementById('proTxWinRate');
+        if (wrEl) wrEl.textContent = wr;
+        const sumEl = document.getElementById('proTxFilteredSummary');
+        if (sumEl) sumEl.textContent = `Khớp ${filtered.length} lệnh (${buys} MUA · ${sells} BÁN).`;
+      }
+
+      // #33 Weight progress bar per holding row (>35% warning)
+      function injectWeightBarsInPortfolio() {
+        const wrap = document.getElementById('pfTableWrap');
+        if (!wrap) return;
+        let total = 0;
+        const vals = {};
+        (state.holdings || []).forEach(h => {
+          const t = state.watchlist.find(w => w.symbol === h.symbol);
+          const cur = (t && t.bars?.length) ? t.bars[t.bars.length - 1].c : h.avgPrice;
+          vals[h.symbol] = h.qty * cur * 1000;
+          total += vals[h.symbol];
+        });
+        if (!total) return;
+        wrap.querySelectorAll('tbody tr').forEach(tr => {
+          if (tr.querySelector('.pro-wbar')) return;
+          const strong = tr.querySelector('strong, .font-bold');
+          const sym = strong ? strong.textContent.trim().toUpperCase() : '';
+          if (!vals[sym]) return;
+          const w = (vals[sym] / total) * 100;
+          const col = w >= 40 ? 'bg-rose-500' : (w >= 35 ? 'bg-amber-400' : 'bg-cyan-400');
+          const cell = tr.querySelector('td');
+          if (!cell) return;
+          const d = document.createElement('div');
+          d.className = 'pro-wbar mt-1';
+          d.innerHTML = `<div class="h-1 rounded-full bg-white/10 overflow-hidden"><div class="${col} h-full" style="width:${Math.min(100, w).toFixed(0)}%"></div></div><div class="text-[9px] mt-0.5 ${w >= 35 ? 'text-amber-300 font-semibold' : 'text-slate-400'}">Tỷ trọng ${w.toFixed(1)}%${w >= 40 ? ' ⚠ Cao' : ''}</div>`;
+          cell.appendChild(d);
+        });
+      }
+
+      // ---------- #42 Structured AI Cards, #43 Last 5 History, #44 Follow-up Chat ----------
+      function formatAICards(text) {
+        const lines = String(text || '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return '';
+        return `<div class="ai-card-grid">${lines.map(line => {
+          const clean = line.replace(/^[-*•]\s*/, '').replace(/\*\*/g, '');
+          let cls = 'ai-card-note';
+          if (/xu hướng/i.test(clean)) cls = 'ai-card-trend';
+          else if (/động lượng|dòng tiền|rsi|vol/i.test(clean)) cls = 'ai-card-mom';
+          else if (/tích cực|kháng cự|kịch bản/i.test(clean)) cls = 'ai-card-bull';
+          else if (/rủi ro|cắt lỗ|lưu ý/i.test(clean)) cls = 'ai-card-risk';
+          return `<div class="ai-card ${cls}">${clean}</div>`;
+        }).join('')}</div>`;
+      }
+
+      function injectAIProPanel() {
+        const tab = document.getElementById('tab-insights');
+        if (!tab || document.getElementById('proAIExtras')) return;
+        const box = document.createElement('div');
+        box.id = 'proAIExtras';
+        box.className = 'space-y-2.5 pt-2 border-t border-white/10';
+        box.innerHTML = `
+          <div class="flex gap-1.5">
+            <input id="proAIFollowInput" type="text" placeholder="Hỏi tiếp AI về mã đang xem (VD: thủng hỗ trợ thì giảm bao nhiêu?)..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white outline-none" />
+            <button type="button" id="btnProAIFollow" class="px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-semibold text-purple-200 shrink-0">Hỏi tiếp</button>
+          </div>
+          <div id="proAIFollowOut" class="hidden"></div>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span>5 lần phân tích AI gần nhất của mã đang xem</span>
+              <button type="button" id="btnSaveCurrentAI" class="text-cyan-300 hover:underline font-semibold">Lưu bản hiện tại</button>
+            </div>
+            <div id="proAIHistoryList" class="space-y-1.5 text-[11px]"></div>
+          </div>
+        `;
+        tab.appendChild(box);
+
+        document.getElementById('btnSaveCurrentAI')?.addEventListener('click', () => {
+          const out = document.getElementById('aiOutput');
+          const txt = out ? out.innerText.trim() : '';
+          if (!txt || txt.length < 20) return showToast('Chưa có kết quả AI để lưu', 'error');
+          const sym = state.selectedSymbol;
+          if (!state.aiHistory[sym]) state.aiHistory[sym] = [];
+          state.aiHistory[sym].unshift({ t: new Date().toLocaleString('vi-VN'), text: txt });
+          state.aiHistory[sym] = state.aiHistory[sym].slice(0, 5);
+          saveStore();
+          renderAIHistory();
+          showToast(`Đã lưu nhận định AI cho ${sym}!`, 'success');
+        });
+
+        document.getElementById('btnProAIFollow')?.addEventListener('click', async () => {
+          const q = (document.getElementById('proAIFollowInput')?.value || '').trim();
+          if (!q) return showToast('Nhập câu hỏi cho AI trước', 'error');
+          const out = document.getElementById('proAIFollowOut');
+          out.classList.remove('hidden');
+          out.innerHTML = '<div class="sk-shimmer h-14 w-full"></div>';
+          try {
+            const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+            const a = t ? analyzeTicker(t) : null;
+            const payload = { symbol: state.selectedSymbol, question: q, price: a ? a.last.c : null, score: a ? a.score : null, rsi: a ? Number(a.rsi.toFixed(1)) : null };
+            const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=ai&payload=${encodeURIComponent(JSON.stringify(payload))}`;
+            const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+            const d = await res.json();
+            if (d?.ok && d.analysis) {
+              out.innerHTML = formatAICards(d.analysis);
+              document.getElementById('proAIFollowInput').value = '';
+            } else {
+              out.innerHTML = `<div class="ai-card ai-card-risk">Chưa hỏi được AI: ${d?.error || 'kiểm tra Gemini API'}</div>`;
+            }
+          } catch (e) {
+            out.innerHTML = '<div class="ai-card ai-card-risk">Lỗi mạng khi hỏi AI.</div>';
+          }
+        });
+      }
+
+      function renderAIHistory() {
+        const list = document.getElementById('proAIHistoryList');
+        if (!list) return;
+        const arr = (state.aiHistory && state.aiHistory[state.selectedSymbol]) || [];
+        if (!arr.length) {
+          list.innerHTML = '<div class="text-slate-500 text-[10px]">Chưa có lịch sử đã lưu cho mã này.</div>';
+          return;
+        }
+        list.innerHTML = arr.map((it, idx) => `
+          <details class="rounded-lg bg-slate-900/70 border border-white/[0.06] px-2.5 py-1.5">
+            <summary class="cursor-pointer text-cyan-200 font-semibold">${idx + 1}. ${it.t}</summary>
+            <div class="mt-1.5 whitespace-pre-line text-slate-300 leading-relaxed">${it.text}</div>
+          </details>
+        `).join('');
+      }
+
+      // ---------- #4 Command Palette ----------
+      function openCmdPalette() {
+        openModal('modalCmdPalette');
+        const inp = document.getElementById('cmdSearchInput');
+        if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 80); }
+        renderCmdResults('');
+      }
+
+      function renderCmdResults(q) {
+        const box = document.getElementById('cmdResults');
+        if (!box) return;
+        const term = String(q || '').trim().toLowerCase();
+        const items = [];
+        // Quick actions
+        [
+          { label: 'Mở Danh mục & Lãi/Lỗ', sub: 'Quản lý mã nắm giữ, tiền mặt, CSV', fn: () => { if (typeof openPortfolioModal === 'function') openPortfolioModal(); } },
+          { label: 'Tin tức thị trường & Tác động', sub: 'Cập nhật tin liên quan danh mục', fn: openNewsModal },
+          { label: 'Kiểm tra trạng thái kết nối', sub: 'Sheets · Giá · Gemini · ntfy', fn: openHealthModal },
+          { label: 'Đồng bộ giá ngay', sub: 'Lấy dữ liệu mới nhất từ sàn', fn: () => { if (typeof syncFromGAS === 'function') syncFromGAS(); } }
+        ].forEach(a => {
+          if (!term || a.label.toLowerCase().includes(term) || a.sub.toLowerCase().includes(term)) items.push({ kind: 'Lệnh', ...a });
+        });
+        // Tickers
+        state.watchlist.forEach(t => {
+          if (!term || t.symbol.toLowerCase().includes(term) || String(t.name || '').toLowerCase().includes(term)) {
+            items.push({ kind: t.isIndex ? 'Chỉ số' : 'Mã CP', label: t.symbol, sub: t.name || t.exchange, fn: () => { state.selectedSymbol = t.symbol; renderAll(); } });
+          }
+        });
+        box.innerHTML = items.slice(0, 14).map((it, i) => `
+          <button type="button" data-cmd="${i}" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-white/[0.07] text-left transition">
+            <div>
+              <div class="text-xs font-semibold text-white">${it.label}</div>
+              <div class="text-[10px] text-slate-400">${it.sub}</div>
+            </div>
+            <span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] text-cyan-300 font-semibold">${it.kind}</span>
+          </button>
+        `).join('') || '<div class="p-4 text-center text-xs text-slate-500">Không tìm thấy kết quả.</div>';
+        box.querySelectorAll('[data-cmd]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const it = items[parseInt(btn.dataset.cmd, 10)];
+            closeModal('modalCmdPalette');
+            if (it && it.fn) it.fn();
+          });
+        });
+      }
+
+      // ---------- #50 Connection Health Check Drawer ----------
+      function openHealthModal() {
+        openModal('modalHealth');
+        renderHealthRows([
+          { name: 'Google Sheets (AppState)', status: 'idle', desc: 'Chưa kiểm tra' },
+          { name: 'Giá sàn (SSI / VNDirect / DNSE)', status: 'idle', desc: 'Chưa kiểm tra' },
+          { name: 'Gemini AI', status: 'idle', desc: 'Chưa kiểm tra' },
+          { name: 'ntfy Push Notification', status: 'idle', desc: state.ntfyTopic || 'Chưa nhập topic' }
+        ]);
+      }
+      function renderHealthRows(rows) {
+        const box = document.getElementById('healthList');
+        if (!box) return;
+        box.innerHTML = rows.map(r => {
+          const dot = r.status === 'ok' ? 'bg-emerald-400' : (r.status === 'err' ? 'bg-rose-400' : (r.status === 'wait' ? 'bg-amber-400 animate-pulse' : 'bg-slate-500'));
+          return `<div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-900/70 border border-white/[0.06]">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full ${dot}"></span>
+              <div>
+                <div class="font-semibold text-white">${r.name}</div>
+                <div class="text-[10px] text-slate-400">${r.desc}</div>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold ${r.status === 'ok' ? 'text-emerald-300' : (r.status === 'err' ? 'text-rose-300' : 'text-slate-400')}">${r.status === 'ok' ? 'OK' : (r.status === 'err' ? 'LỖI' : (r.status === 'wait' ? '...' : '—'))}</span>
+          </div>`;
+        }).join('');
+      }
+      async function runHealthCheck() {
+        const rows = [
+          { name: 'Google Sheets (AppState)', status: 'wait', desc: 'Đang kiểm tra...' },
+          { name: 'Giá sàn (SSI / VNDirect / DNSE)', status: 'wait', desc: 'Đang kiểm tra...' },
+          { name: 'Gemini AI', status: 'wait', desc: 'Đang kiểm tra...' },
+          { name: 'ntfy Push Notification', status: 'wait', desc: state.ntfyTopic || 'Dùng topic mặc định trong Code.gs' }
+        ];
+        renderHealthRows(rows);
+        try {
+          const r1 = await fetch(`${state.gasUrl}?action=getPortfolio&_ts=${Date.now()}`).then(r => r.json());
+          rows[0] = { name: 'Google Sheets (AppState)', status: r1?.ok ? 'ok' : 'err', desc: r1?.ok ? `Đã đọc ${(r1.holdings||[]).length} mã nắm giữ` : (r1?.error || 'Lỗi') };
+        } catch (e) { rows[0] = { name: 'Google Sheets (AppState)', status: 'err', desc: 'Không kết nối được URL /exec' }; }
+        renderHealthRows(rows);
+        try {
+          const r2 = await fetch(`${state.gasUrl}?action=sync&symbols=VNINDEX`).then(r => r.json());
+          rows[1] = { name: 'Giá sàn (SSI / VNDirect / DNSE)', status: r2?.ok ? 'ok' : 'err', desc: r2?.ok ? `VNINDEX: ${r2.tickers?.VNINDEX?.lastClose} (${r2.tickers?.VNINDEX?.source})` : (r2?.error || 'Lỗi') };
+        } catch (e) { rows[1] = { name: 'Giá sàn (SSI / VNDirect / DNSE)', status: 'err', desc: 'Lỗi mạng' }; }
+        renderHealthRows(rows);
+        try {
+          const r3 = await fetch(`${state.gasUrl}?action=ping&_ts=${Date.now()}`).then(r => r.json());
+          rows[2] = { name: 'Gemini AI', status: r3?.ok ? 'ok' : 'err', desc: r3?.ok ? 'Backend sẵn sàng (bấm Phân tích AI để gọi Gemini)' : 'Lỗi' };
+        } catch (e) { rows[2] = { name: 'Gemini AI', status: 'err', desc: 'Không phản hồi' }; }
+        rows[3] = { name: 'ntfy Push Notification', status: 'ok', desc: `Topic: ${state.ntfyTopic || 'mặc định trên Code.gs'}` };
+        renderHealthRows(rows);
+      }
+
+      // ---------- #51 Market News & Portfolio Impact ----------
+      let currentNewsFilter = 'ALL';
+      function openNewsModal() {
+        openModal('modalNewsImpact');
+        if (state.newsCache && state.newsCache.items?.length) renderNewsUI(state.newsCache);
+        else fetchMarketNews();
+      }
+      function scoreNewsSentiment(title) {
+        const t = String(title || '').toLowerCase();
+        const pos = ['tăng', 'bứt phá', 'lãi kỷ lục', 'khởi sắc', 'mua ròng', 'vượt đỉnh', 'cổ tức cao', 'tích cực', 'nâng hạng', 'mở rộng'];
+        const neg = ['giảm mạnh', 'bán ròng', 'lao dốc', 'lỗ', 'phạt', 'điều tra', 'áp lực', 'cảnh báo', 'rủi ro', 'bán tháo'];
+        let sc = 0;
+        pos.forEach(w => { if (t.includes(w)) sc++; });
+        neg.forEach(w => { if (t.includes(w)) sc--; });
+        if (sc > 0) return { label: 'Tích cực', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', score: 1 };
+        if (sc < 0) return { label: 'Tiêu cực', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/30', score: -1 };
+        return { label: 'Trung lập', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/30', score: 0 };
+      }
+      async function fetchMarketNews() {
+        const list = document.getElementById('newsList');
+        const sum = document.getElementById('newsImpactSummary');
+        if (list) list.innerHTML = '<div class="sk-shimmer h-16 w-full"></div><div class="sk-shimmer h-16 w-full"></div><div class="sk-shimmer h-16 w-full"></div>';
+        if (sum) sum.textContent = 'Đang lấy tin tức mới nhất cho VN-Index & các mã trong danh mục...';
+        const syms = Array.from(new Set(['VNINDEX', ...(state.holdings || []).map(h => h.symbol)])).slice(0, 8);
+        try {
+          const url = `${state.gasUrl}?action=news&symbols=${encodeURIComponent(syms.join(','))}&_ts=${Date.now()}`;
+          const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+          const d = await res.json();
+          if (d?.ok && Array.isArray(d.items)) {
+            state.newsCache = d;
+            renderNewsUI(d);
+          } else {
+            if (sum) sum.textContent = `Chưa lấy được tin tức (${d?.error || 'hãy cập nhật Code.gs mới có action=news'}).`;
+            if (list) list.innerHTML = '';
+          }
+        } catch (e) {
+          if (sum) sum.textContent = 'Lỗi mạng khi tải tin tức — kiểm tra lại URL Code.gs.';
+          if (list) list.innerHTML = '';
+        }
+      }
+      function renderNewsUI(data) {
+        const items = data.items || [];
+        const fBar = document.getElementById('newsFilterBar');
+        const list = document.getElementById('newsList');
+        const sum = document.getElementById('newsImpactSummary');
+
+        const syms = ['ALL', ...Array.from(new Set(items.map(i => i.symbol)))];
+        if (fBar) {
+          fBar.innerHTML = syms.map(sy => `<button type="button" data-nf="${sy}" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${currentNewsFilter === sy ? 'bg-indigo-500/25 border-indigo-400/50 text-indigo-200' : 'bg-white/[0.04] border-white/10 text-slate-300'}">${sy === 'ALL' ? 'Tất cả' : sy}</button>`).join('');
+          fBar.querySelectorAll('[data-nf]').forEach(b => b.addEventListener('click', () => { currentNewsFilter = b.dataset.nf; renderNewsUI(data); }));
+        }
+
+        const filtered = currentNewsFilter === 'ALL' ? items : items.filter(i => i.symbol === currentNewsFilter);
+        let posC = 0, negC = 0;
+        items.forEach(it => { const s = scoreNewsSentiment(it.title); if (s.score > 0) posC++; else if (s.score < 0) negC++; });
+        if (sum && !sum.dataset.aiLocked) {
+          const mood = posC > negC ? 'thiên hướng TÍCH CỰC' : (negC > posC ? 'thiên hướng THẬN TRỌNG / TIÊU CỰC' : 'TRUNG LẬP / PHÂN HÓA');
+          sum.innerHTML = `Đã tổng hợp <strong>${items.length}</strong> tin mới (${posC} tích cực · ${negC} tiêu cực). Tâm lý chung đối với danh mục & thị trường đang <strong>${mood}</strong>. Bấm <strong>AI đánh giá tác động</strong> để Gemini phân tích chi tiết.`;
+        }
+        if (list) {
+          list.innerHTML = filtered.map(it => {
+            const se = scoreNewsSentiment(it.title);
+            return `<a href="${it.link}" target="_blank" rel="noopener" class="block p-3 rounded-xl bg-slate-900/75 hover:bg-slate-800/80 border border-white/[0.07] transition">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-bold">${it.symbol}</span>
+                <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${se.cls}">${se.label}</span>
+                <span class="text-[10px] text-slate-500 ml-auto">${it.source || ''} ${it.pubDate ? '· ' + it.pubDate : ''}</span>
+              </div>
+              <div class="text-xs font-medium text-slate-100 leading-snug">${it.title}</div>
+            </a>`;
+          }).join('') || '<div class="p-4 text-center text-slate-400">Chưa có tin phù hợp.</div>';
+        }
+      }
+      async function runNewsAIImpact() {
+        if (!state.newsCache || !state.newsCache.items?.length) {
+          await fetchMarketNews();
+          if (!state.newsCache || !state.newsCache.items?.length) return;
+        }
+        const sum = document.getElementById('newsImpactSummary');
+        if (sum) sum.innerHTML = '<div class="sk-shimmer h-20 w-full"></div>';
+        try {
+          const payload = {
+            holdings: (state.holdings || []).map(h => ({ symbol: h.symbol, qty: h.qty, avgPrice: h.avgPrice })),
+            headlines: state.newsCache.items.slice(0, 12).map(i => `[${i.symbol}] ${i.title}`)
+          };
+          const res = await fetch(state.gasUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'aiNewsImpact', payload: payload })
+          });
+          const d = await res.json();
+          if (d?.ok && d.analysis && sum) {
+            sum.dataset.aiLocked = '1';
+            sum.innerHTML = `<div class="text-[10px] text-purple-300 font-bold mb-1.5">Gemini · Đánh giá tác động tin tức tới Danh mục & Thị trường</div>` + formatAICards(d.analysis);
+          } else if (sum) {
+            sum.textContent = `Chưa phân tích được tác động: ${d?.error || 'kiểm tra Code.gs mới'}`;
+          }
+        } catch (e) {
+          if (sum) sum.textContent = 'Lỗi mạng khi gọi Gemini đánh giá tin tức.';
+        }
+      }
+
+      // Wire Floating Buttons & Shortcuts
+      document.getElementById('btnProSearch')?.addEventListener('click', openCmdPalette);
+      document.getElementById('btnProNews')?.addEventListener('click', openNewsModal);
+      document.getElementById('btnProHealth')?.addEventListener('click', openHealthModal);
+      document.getElementById('cmdSearchInput')?.addEventListener('input', (e) => renderCmdResults(e.target.value));
+      document.getElementById('btnRunHealthCheck')?.addEventListener('click', runHealthCheck);
+      document.getElementById('btnTestMorningNtfy')?.addEventListener('click', async () => {
+        try {
+          const d = await fetch(`${state.gasUrl}?action=testMorningBrief&_ts=${Date.now()}`).then(r => r.json());
+          showToast(d?.ok ? 'Đã gửi bản tin sáng 08:45 [TEST] qua ntfy!' : `Chưa gửi được: ${d?.error || 'cập nhật Code.gs'}`, d?.ok ? 'success' : 'error');
+        } catch (e) { showToast('Lỗi mạng khi test bản tin sáng', 'error'); }
+      });
+      document.getElementById('btnRefreshNews')?.addEventListener('click', () => {
+        const sum = document.getElementById('newsImpactSummary');
+        if (sum) delete sum.dataset.aiLocked;
+        fetchMarketNews();
+      });
+      document.getElementById('btnNewsAI')?.addEventListener('click', runNewsAIImpact);
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+        if (e.key === 'Escape' && state.focusMode) {
+          state.focusMode = false;
+          document.body.classList.remove('focus-mode');
+          const b = document.getElementById('btnProFocusMode');
+          if (b) b.textContent = 'Focus';
+        }
+      });
+
+      // Hook existing render functions safely
+      const _origRenderAll = window.renderAll;
+      if (typeof _origRenderAll === 'function') {
+        window.renderAll = function() {
+          _origRenderAll.apply(this, arguments);
+          updateSessionAndTopPnL();
+          enhanceWatchlistUI();
+          renderAIHistory();
+        };
+      }
+      const _origRenderPf = window.renderPortfolio;
+      if (typeof _origRenderPf === 'function') {
+        window.renderPortfolio = function() {
+          _origRenderPf.apply(this, arguments);
+          injectPortfolioProTools();
+          updateEquityAndCashUI();
+          updateTxFilterStats();
+          injectWeightBarsInPortfolio();
+        };
+      }
+
+      // Initialize Pro Suite
+      injectHeaderAndTopBar();
+      injectWatchlistProControls();
+      injectPortfolioProTools();
+      injectAIProPanel();
+      applyProThemeMode(state.themeMode);
+      updateSessionAndTopPnL();
+      enhanceWatchlistUI();
+      renderAIHistory();
+      setInterval(updateSessionAndTopPnL, 60 * 1000);
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+
 </body>
 </html>
