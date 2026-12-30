@@ -377,6 +377,10 @@
     .pulse-dot { animation: pulseSoft 2s ease-in-out infinite; }
     canvas { touch-action: none; }
     html { scroll-behavior: smooth; }
+    .overflow-y-auto { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+    .overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+    .sticky-col { position: sticky; left: 0; z-index: 2; background: rgba(15,22,36,0.96); }
+    html.light .sticky-col { background: rgba(255,255,255,0.96); }
     .safe-pb { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem); }
     .safe-main-pb { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem); }
     @media (min-width: 1024px) {
@@ -477,7 +481,7 @@
 <body class="min-h-screen safe-main-pb">
 
   <!-- Toast Container -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900/95 border border-white/15 text-sm font-medium text-slate-100 shadow-2xl flex items-center gap-2 max-w-[92vw]"></div>
+  <div id="toast" class="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2.5 rounded-xl bg-slate-900/95 border border-white/15 text-xs sm:text-sm font-medium text-slate-100 shadow-2xl flex items-center gap-2 max-w-[92vw]"></div>
 
   <!-- Header -->
   <header class="sticky top-0 z-30 border-b border-white/10 bg-[#070B14]/88 backdrop-blur-xl">
@@ -506,10 +510,10 @@
       </button>
 
       <!-- Action buttons -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="btnInstallApp" title="Cài app ra màn hình chính" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold text-xs transition active:scale-95">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Cài app</span>
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <button id="btnInstallApp" title="Cài app ra màn hình chính" aria-label="Cài app" class="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold text-xs transition active:scale-95">
+          <i data-lucide="download" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i>
+          <span class="hidden sm:inline">Cài app</span>
         </button>
         <button id="btnSync" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition active:scale-95">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -635,6 +639,7 @@
           <!-- Filter pills -->
           <div id="filterPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap bg-emerald-500 text-slate-950">Tất cả</button>
+            <button data-filter="holding" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]">Đang giữ</button>
             <button data-filter="strong" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]">Tích cực</button>
             <button data-filter="accumulate" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]">Tích lũy</button>
             <button data-filter="warning" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]">Cảnh báo</button>
@@ -1582,6 +1587,7 @@
         const a = analyzeTicker(t);
         if (q && !t.symbol.toLowerCase().includes(q) && !t.name.toLowerCase().includes(q)) return false;
         if (state.groupFilter !== 'all' && (t.group || 'Khác') !== state.groupFilter) return false;
+        if (state.filter === 'holding') return state.holdings.some(h => h.symbol === t.symbol);
         if (state.filter === 'index') return t.isIndex;
         if (state.filter === 'strong') return a.statusKey === 'strong';
         if (state.filter === 'accumulate') return a.statusKey === 'accumulate';
@@ -1656,29 +1662,54 @@
         const hitStop = alertObj.stop && a.last.c <= Number(alertObj.stop);
         const alertDot = hitTarget ? '<span title="Chạm giá mục tiêu" class="w-2 h-2 rounded-full bg-emerald-400"></span>'
                         : hitStop ? '<span title="Chạm ngưỡng cắt lỗ" class="w-2 h-2 rounded-full bg-rose-400"></span>' : '';
+        const holding = state.holdings.find(h => h.symbol === t.symbol);
+        let holdingRow = '';
+        if (holding) {
+          const grossCost = holding.qty * holding.avgPrice * 1000;
+          const grossVal = holding.qty * a.last.c * 1000;
+          const hCost = state.netFeeMode ? grossCost * 1.0015 : grossCost;
+          const hVal = state.netFeeMode ? grossVal * (1 - 0.0025) : grossVal;
+          const hPnL = hVal - hCost;
+          const hPct = hCost > 0 ? (hPnL / hCost) * 100 : 0;
+          const hUp = hPnL >= 0;
+          holdingRow = `
+            <div class="mt-2 pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[10px] tabular-nums">
+              <span class="inline-flex items-center gap-1.5 text-slate-300">
+                <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold">Đang giữ</span>
+                <span><strong>${holding.qty.toLocaleString('vi-VN')}</strong> CP · TB <strong>${fmtPrice(holding.avgPrice, false)}</strong></span>
+              </span>
+              <span class="font-bold ${hUp ? 'text-emerald-400' : 'text-rose-400'}">
+                ${fmtVND(hPnL)} (${hUp ? '+' : ''}${hPct.toFixed(1)}%)
+              </span>
+            </div>
+          `;
+        }
         return `
-          <div data-symbol="${t.symbol}" class="ticker-row glass glass-hover rounded-2xl p-3 cursor-pointer transition flex items-center justify-between gap-2 ${active}">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5">
-                <span class="font-bold text-sm tracking-tight">${t.symbol}</span>
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300">${t.exchange}</span>
-                ${alertDot}
+          <div data-symbol="${t.symbol}" class="ticker-row glass glass-hover rounded-2xl p-3 cursor-pointer transition ${active}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-sm tracking-tight">${t.symbol}</span>
+                  <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300">${t.exchange}</span>
+                  ${alertDot}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${badgeClasses(a.statusColor)}">${a.statusLabel} · ${a.score}</span>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5 mt-1">
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${badgeClasses(a.statusColor)}">${a.statusLabel} · ${a.score}</span>
+              <div class="hidden sm:block">${sparklineSVG(t.bars, isUp)}</div>
+              <div class="text-right shrink-0 min-w-[74px]">
+                <div class="font-bold text-sm tabular-nums ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${fmtPrice(a.last.c, t.isIndex)}</div>
+                <div class="text-[11px] font-semibold tabular-nums ${isUp ? 'text-emerald-400/90' : 'text-rose-400/90'}">${isUp ? '+' : ''}${a.changePct.toFixed(2)}%</div>
+              </div>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" data-edit="${t.symbol}" title="Sửa mã ${t.symbol}" aria-label="Sửa ${t.symbol}" class="edit-btn p-2 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/15 transition active:scale-95">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                ${t.symbol !== 'VNINDEX' ? `<button type="button" data-remove="${t.symbol}" title="Xóa mã ${t.symbol}" aria-label="Xóa ${t.symbol}" class="remove-btn p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
               </div>
             </div>
-            <div class="hidden sm:block">${sparklineSVG(t.bars, isUp)}</div>
-            <div class="text-right shrink-0 min-w-[74px]">
-              <div class="font-bold text-sm tabular-nums ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${fmtPrice(a.last.c, t.isIndex)}</div>
-              <div class="text-[11px] font-semibold tabular-nums ${isUp ? 'text-emerald-400/90' : 'text-rose-400/90'}">${isUp ? '+' : ''}${a.changePct.toFixed(2)}%</div>
-            </div>
-            <div class="flex items-center gap-0.5 shrink-0">
-              <button type="button" data-edit="${t.symbol}" title="Sửa mã ${t.symbol}" aria-label="Sửa ${t.symbol}" class="edit-btn p-2 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/15 transition active:scale-95">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              </button>
-              ${t.symbol !== 'VNINDEX' ? `<button type="button" data-remove="${t.symbol}" title="Xóa mã ${t.symbol}" aria-label="Xóa ${t.symbol}" class="remove-btn p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
-            </div>
+            ${holdingRow}
           </div>
         `;
       }).join('');
@@ -2179,6 +2210,7 @@
         return `
           <button data-msym="${t.symbol}" class="msym-btn shrink-0 px-3 py-2 rounded-xl border text-left transition active:scale-95 ${active ? 'bg-emerald-500/18 border-emerald-400/50' : 'bg-white/[0.04] border-white/10'}">
             <div class="flex items-center gap-1.5">
+              ${state.holdings.some(h => h.symbol === t.symbol) ? '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" title="Đang nắm giữ"></span>' : ''}
               <span class="text-xs font-bold ${active ? 'text-white' : 'text-slate-200'}">${t.symbol}</span>
               <span class="text-[10px] font-bold tabular-nums ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${isUp ? '+' : ''}${a.changePct.toFixed(1)}%</span>
             </div>
@@ -2368,15 +2400,23 @@
     // ==============================
     // Modal Helpers & Events
     // ==============================
+    function syncBodyScrollLock() {
+      const anyOpen = document.querySelectorAll('[id^="modal"].flex').length > 0;
+      document.body.classList.toggle('overflow-hidden', anyOpen);
+    }
     function openModal(id) {
       const m = document.getElementById(id);
+      if (!m) return;
       m.classList.remove('hidden');
       m.classList.add('flex');
+      syncBodyScrollLock();
     }
     function closeModal(id) {
       const m = document.getElementById(id);
+      if (!m) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
+      syncBodyScrollLock();
     }
 
     document.querySelectorAll('.close-modal').forEach(btn => {
@@ -3518,7 +3558,7 @@
       wrap.innerHTML = `<table class="w-full text-xs text-left border-collapse min-w-[620px]">
         <thead>
           <tr class="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400 bg-white/[0.02]">
-            <th class="py-2.5 px-3">Mã / SL</th>
+            <th class="py-2.5 px-3 sticky-col">Mã / SL</th>
             <th class="py-2.5 px-2 text-right">Giá TB / Hiện tại</th>
             <th class="py-2.5 px-2 text-right">Giá trị</th>
             <th class="py-2.5 px-2 text-right">Lãi / Lỗ</th>
@@ -3531,7 +3571,7 @@
             const up = r.pnl >= 0;
             const toneCls = badgeClasses(r.insight.tone);
             return `<tr class="hover:bg-white/[0.03] transition">
-              <td class="py-2.5 px-3 align-top">
+              <td class="py-2.5 px-3 align-top sticky-col">
                 <button type="button" data-pfview="${r.h.symbol}" class="font-extrabold text-sm text-white hover:text-cyan-300">${r.h.symbol}</button>
                 <div class="text-[10px] text-slate-400">${r.h.qty.toLocaleString('vi-VN')} CP</div>
               </td>
@@ -3584,6 +3624,8 @@
           const sym = state.holdings[idx]?.symbol || '';
           state.holdings.splice(idx, 1);
           saveStore();
+          renderWatchlist();
+          renderMobileStrip();
           renderPortfolio();
           showToast(`Đã xóa ${sym} khỏi danh mục nắm giữ`);
         });
@@ -3729,6 +3771,7 @@
     document.getElementById('pfNetFeeToggle')?.addEventListener('change', (e) => {
       state.netFeeMode = e.target.checked;
       saveStore();
+      renderWatchlist();
       renderPortfolio();
     });
     ['avgSymSelect', 'avgAddQty', 'avgAddPrice'].forEach(id => {
@@ -3839,6 +3882,7 @@
           if (Array.isArray(d.txHistory)) state.txHistory = d.txHistory;
           if (Array.isArray(d.journal)) state.journal = d.journal;
           saveStore();
+          renderAll();
           renderPortfolio();
           renderJournal();
           showToast('Đã tải Danh mục & Nhật ký từ Google Sheets!', 'success');
@@ -3933,6 +3977,13 @@
       } catch (e) {}
       return false;
     }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('[id^="modal"].flex').forEach(m => closeModal(m.id));
+        if (state.isFullscreen) document.getElementById('btnFullscreenChart')?.click();
+      }
+    });
 
     // Boot
     applyPrefs();
