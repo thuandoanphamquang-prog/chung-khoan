@@ -1162,6 +1162,49 @@
     // Safe Storage Helpers
     // ==============================
     const STORE_KEY = 'vnstock_pulse_v1';
+    const BARS_CACHE_KEY = 'vnstock_pulse_bars_v1';
+    function loadBarsCache() {
+      try {
+        const raw = localStorage.getItem(BARS_CACHE_KEY);
+        return raw ? JSON.parse(raw) : { syncedAt: '', tickers: {} };
+      } catch (e) {
+        return { syncedAt: '', tickers: {} };
+      }
+    }
+    function saveBarsCache() {
+      const pack = (limit) => {
+        const tickers = {};
+        (state.watchlist || []).forEach(t => {
+          if (t && t.isLiveData && Array.isArray(t.bars) && t.bars.length > 5) {
+            tickers[t.symbol] = {
+              name: t.name || t.symbol,
+              source: t.source || state.source || 'auto',
+              bars: t.bars.slice(-limit).map(b => ({
+                t: b.t,
+                o: Number(Number(b.o).toFixed(2)),
+                h: Number(Number(b.h).toFixed(2)),
+                l: Number(Number(b.l).toFixed(2)),
+                c: Number(Number(b.c).toFixed(2)),
+                v: Math.round(Number(b.v) || 0)
+              }))
+            };
+          }
+        });
+        return JSON.stringify({
+          syncedAt: state.lastSync || '',
+          syncedDate: new Date().toLocaleDateString('vi-VN'),
+          tickers
+        });
+      };
+      try {
+        localStorage.setItem(BARS_CACHE_KEY, pack(120));
+      } catch (e) {
+        try {
+          localStorage.setItem(BARS_CACHE_KEY, pack(75));
+        } catch (_) {}
+      }
+    }
+
     function loadStore() {
       try {
         const raw = localStorage.getItem(STORE_KEY);
@@ -1281,15 +1324,30 @@
     // ==============================
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzxMalp9hNcjgxPXVZ9zRjBm3T76AzztXqjrOogjgXLB7lg9msaO_dYiBOI1n49sSdq/exec';
     const saved = loadStore();
+    const barsCache = loadBarsCache();
+    let __restoredLiveCount = 0;
+    const __initialWatchlist = (saved?.watchlist?.length ? saved.watchlist : DEFAULT_META).map(m => {
+      const def = DEFAULT_META.find(d => d.symbol === m.symbol);
+      const base = { ...(def || {}), ...m };
+      const cached = barsCache && barsCache.tickers ? barsCache.tickers[base.symbol] : null;
+      if (cached && Array.isArray(cached.bars) && cached.bars.length > 5) {
+        __restoredLiveCount++;
+        return {
+          ...base,
+          name: base.name || cached.name || base.symbol,
+          source: cached.source || saved?.source || 'auto',
+          isLiveData: true,
+          bars: cached.bars
+        };
+      }
+      return buildSampleTicker(base);
+    });
     const state = {
       gasUrl: (saved && saved.gasUrl) ? saved.gasUrl : DEFAULT_GAS_URL,
       source: saved?.source || 'auto',
-      lastSync: saved?.lastSync || '',
-      isLive: false,
-      watchlist: (saved?.watchlist?.length ? saved.watchlist : DEFAULT_META).map(m => {
-        const def = DEFAULT_META.find(d => d.symbol === m.symbol);
-        return buildSampleTicker({ ...(def || {}), ...m });
-      }),
+      lastSync: barsCache?.syncedAt || saved?.lastSync || '',
+      isLive: __restoredLiveCount > 0,
+      watchlist: __initialWatchlist,
       selectedSymbol: 'VNINDEX',
       timeframe: 60,
       filter: 'all',
@@ -2454,15 +2512,18 @@
           const item = data.tickers[t.symbol];
           if (item && Array.isArray(item.bars) && item.bars.length > 5) {
             t.bars = item.bars;
+            t.source = item.source || data.usedSource || state.source || 'auto';
+            t.isLiveData = true;
             if (item.name) t.name = item.name;
             updated++;
           }
         });
-        state.isLive = updated > 0;
+        state.isLive = updated > 0 || state.watchlist.some(t => t.isLiveData);
         state.lastSync = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
         saveStore();
+        saveBarsCache();
         renderAll();
-        showToast(`Đã đồng bộ ${updated}/${state.watchlist.length} mã (${data.usedSource || state.source})`, 'success');
+        showToast(`Đã đồng bộ & lưu máy ${updated}/${state.watchlist.length} mã (${data.usedSource || state.source})`, 'success');
       } catch (err) {
         showToast(`Chưa đồng bộ được: ${err.message}. Đang giữ dữ liệu hiện có.`, 'error');
       } finally {
@@ -3811,13 +3872,24 @@
       wrap.querySelectorAll('[data-pfdel]').forEach(btn => {
         btn.addEventListener('click', () => {
           const idx = Number(btn.dataset.pfdel);
-          const sym = state.holdings[idx]?.symbol || '';
+          const removed = state.holdings[idx];
+          const sym = removed?.symbol || '';
           state.holdings.splice(idx, 1);
           saveStore();
           renderWatchlist();
           renderMobileStrip();
           renderPortfolio();
-          showToast(`Đã xóa ${sym} khỏi danh mục nắm giữ`);
+          if (removed && typeof window.pushUndoToast === 'function') {
+            window.pushUndoToast(`Đã xóa ${sym} khỏi danh mục`, () => {
+              state.holdings.splice(Math.min(idx, state.holdings.length), 0, removed);
+              saveStore();
+              renderWatchlist();
+              renderMobileStrip();
+              renderPortfolio();
+            });
+          } else {
+            showToast(`Đã xóa ${sym} khỏi danh mục nắm giữ`);
+          }
         });
       });
 
@@ -3932,18 +4004,32 @@
           return { text: `T+2: ${dd}/${mm}`, cls: 'bg-amber-500/15 text-amber-300' };
         } catch (e) { return null; }
       };
-      box.innerHTML = state.txHistory.slice().reverse().slice(0, 20).map(tx => {
+      const _fs = (document.getElementById('txFilterSym')?.value || '').trim().toUpperCase();
+      const _ft = document.getElementById('txFilterType')?.value || 'ALL';
+      const _list = state.txHistory.slice().reverse().filter(tx => {
+        if (_fs && !String(tx.symbol).toUpperCase().includes(_fs)) return false;
+        if (_ft !== 'ALL' && tx.type !== _ft) return false;
+        return true;
+      }).slice(0, 30);
+      if (!_list.length) {
+        box.innerHTML = '<div class="text-slate-400 text-[10px]">Không có lệnh nào khớp bộ lọc.</div>';
+        return;
+      }
+      box.innerHTML = _list.map(tx => {
         const t2 = tx.type === 'BUY' ? calcT2Label(tx.date) : null;
         const t2Badge = t2 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t2.cls}">${t2.text}</span>` : '';
+        const tagCls = tx.tag === 'FOMO' ? 'bg-rose-500/15 text-rose-300' : (tx.tag === 'Cắt lỗ kỷ luật' ? 'bg-amber-500/15 text-amber-300' : 'bg-indigo-500/15 text-indigo-200');
+        const tagBadge = tx.tag ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-semibold ${tagCls}">${tx.tag}</span>` : '';
         return `
         <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-white/[0.06]">
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${tx.type === 'BUY' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${tx.type === 'BUY' ? 'MUA' : 'BÁN'}</span>
             <strong class="text-white">${tx.symbol}</strong>
             <span class="text-slate-400">${tx.date}</span>
             ${t2Badge}
+            ${tagBadge}
           </div>
-          <span class="tabular-nums text-slate-200 font-semibold">${tx.qty.toLocaleString('vi-VN')} CP @ ${tx.price}</span>
+          <span class="tabular-nums text-slate-200 font-semibold">${Number(tx.qty).toLocaleString('vi-VN')} CP @ ${tx.price}</span>
         </div>`;
       }).join('');
     }
@@ -4298,6 +4384,7 @@
       syncPrivacyIcons();
       renderAll();
       if (document.getElementById('modalPortfolio')?.classList.contains('flex')) renderPortfolio();
+      if (typeof window.updateProTopBar === 'function') window.updateProTopBar();
       lucide.createIcons();
       showToast(state.privacyMode ? 'Đã bật chế độ ẩn số tiền VND' : 'Đã hiện lại số tiền VND');
     }
@@ -4437,6 +4524,82 @@
     .ai-card-bull { background: rgba(168,85,247,0.08); border-color: rgba(168,85,247,0.28); }
     .ai-card-risk { background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.28); }
     .ai-card-note { background: rgba(148,163,184,0.07); border-color: rgba(148,163,184,0.22); }
+    /* Polish S24 Ultra comfort & safe area */
+    * { -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    #proFloatingBar { bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important; right: 10px !important; opacity: 0.94; }
+    #proFloatingBar button { width: 38px !important; height: 38px !important; }
+    #modalCmdPalette > div, #modalHealth > div, #modalNewsImpact > div { overscroll-behavior-y: contain; }
+    .pro-tab, #btnToggleCompact, #btnProThemeCycle, #btnProFocusMode, #btnProNewsInline { min-height: 28px; display: inline-flex; align-items: center; }
+    @media (max-width: 640px) {
+      .pro-tab { padding: 5px 10px !important; min-height: 32px; }
+      #btnProPnLSummary { width: 100%; justify-content: center; }
+      .wl-compact-row { padding: 8px 10px; min-height: 44px; }
+    }
+    /* Full Light Mode support for Pro UX elements */
+    body.light-theme #proTopPnLBar button#btnProPnLSummary,
+    body.light-theme #proTopPnLBar button#btnProThemeCycle,
+    body.light-theme #proTopPnLBar button#btnProFocusMode,
+    body.light-theme #proWlControls #btnToggleCompact,
+    body.light-theme #proWlControls .pro-tab:not(.bg-cyan-500\/20),
+    body.light-theme #proFloatingBar button:not(.bg-indigo-600\/90) {
+      background: rgba(255,255,255,0.92) !important;
+      color: #0f172a !important;
+      border-color: rgba(15,23,42,0.14) !important;
+    }
+    body.light-theme #proNavText,
+    body.light-theme .wl-compact-row strong,
+    body.light-theme #modalCmdPalette h3,
+    body.light-theme #modalHealth h3,
+    body.light-theme #modalNewsImpact h3,
+    body.light-theme #modalCmdPalette .text-white,
+    body.light-theme #modalHealth .text-white,
+    body.light-theme #modalNewsImpact .text-slate-100 {
+      color: #0f172a !important;
+    }
+    body.light-theme .wl-compact-row {
+      background: rgba(255,255,255,0.92) !important;
+      border-color: rgba(15,23,42,0.12) !important;
+    }
+    body.light-theme .wl-compact-row.active {
+      background: rgba(6,182,212,0.12) !important;
+      border-color: rgba(6,182,212,0.5) !important;
+    }
+    body.light-theme #modalCmdPalette > div,
+    body.light-theme #modalHealth > div,
+    body.light-theme #modalNewsImpact > div {
+      background: #f8fafc !important;
+      color: #0f172a !important;
+      border-color: rgba(15,23,42,0.14) !important;
+    }
+    body.light-theme #modalCmdPalette input,
+    body.light-theme #proPortfolioExtras input,
+    body.light-theme #proPortfolioExtras select,
+    body.light-theme #proAIExtras input {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: rgba(15,23,42,0.16) !important;
+    }
+    body.light-theme #proPortfolioExtras > div > div,
+    body.light-theme #proPortfolioExtras > div:last-child,
+    body.light-theme #healthList > div,
+    body.light-theme #newsList > a,
+    body.light-theme #proAIHistoryList details {
+      background: #ffffff !important;
+      border-color: rgba(15,23,42,0.12) !important;
+      color: #1e293b !important;
+    }
+    body.light-theme #newsImpactSummary {
+      background: rgba(79,70,229,0.08) !important;
+      color: #1e293b !important;
+      border-color: rgba(79,70,229,0.25) !important;
+    }
+    body.light-theme .ai-card { color: #1e293b !important; }
+    body.light-theme .vn-ref { color: #b45309 !important; }
+    body.light-theme .vn-up { color: #059669 !important; }
+    body.light-theme .vn-down { color: #e11d48 !important; }
+    body.light-theme .vn-ceil { color: #7e22ce !important; }
+    body.light-theme .vn-floor { color: #0891b2 !important; }
   </style>
 
   <!-- #4 #50 #51 Floating Action Cluster (S24 Ultra Friendly) -->
@@ -4589,6 +4752,8 @@
             <button type="button" id="btnProThemeCycle" title="Đổi chế độ Tối / OLED / Sáng / Tự động" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold">Tối</button>
             <button type="button" id="btnProFocusMode" title="Chế độ chụp màn hình sạch (Focus Mode)" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold">Focus</button>
             <button type="button" id="btnProNewsInline" class="px-2 py-0.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-200 font-semibold">Tin tức & Tác động</button>
+            <button type="button" id="btnToggleWatchTag" title="Thêm/bỏ mã đang xem vào tab Canh mua" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-amber-500/20 border border-white/10 text-slate-300 font-semibold">+ Canh mua</button>
+            <button type="button" id="btnToggleLongTag" title="Thêm/bỏ mã đang xem vào tab Dài hạn" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-slate-300 font-semibold">+ Dài hạn</button>
           </div>
           <button type="button" id="btnProPnLSummary" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 tabular-nums transition">
             <span class="text-slate-400">NAV:</span><strong id="proNavText" class="text-white">0 đ</strong>
@@ -4603,7 +4768,7 @@
           const order = ['dark', 'oled', 'light', 'auto'];
           const next = order[(order.indexOf(state.themeMode) + 1) % order.length];
           applyProThemeMode(next);
-          if (typeof renderChart === 'function') renderChart();
+          const _ct = state.watchlist.find(w => w.symbol === state.selectedSymbol); if (_ct && typeof drawChart === 'function') drawChart(_ct, analyzeTicker(_ct));
           showToast(`Giao diện: ${next.toUpperCase()}`, 'info');
         });
         document.getElementById('btnProFocusMode')?.addEventListener('click', () => {
@@ -4612,14 +4777,52 @@
           const b = document.getElementById('btnProFocusMode');
           if (b) b.textContent = state.focusMode ? 'Thoát Focus' : 'Focus';
           if (state.focusMode) showToast('Đang bật Focus Mode (bấm ESC hoặc nút Thoát Focus để tắt)', 'info');
+          setTimeout(() => {
+            const t = state.watchlist.find(w => w.symbol === state.selectedSymbol);
+            if (t && typeof drawChart === 'function') drawChart(t, analyzeTicker(t));
+          }, 60);
         });
         document.getElementById('btnProNewsInline')?.addEventListener('click', openNewsModal);
+        const toggleCustomList = (key, label) => {
+          const sym = state.selectedSymbol;
+          if (!state.customLists) state.customLists = { watch: [], longterm: [] };
+          if (!Array.isArray(state.customLists[key])) state.customLists[key] = [];
+          const i = state.customLists[key].indexOf(sym);
+          if (i >= 0) { state.customLists[key].splice(i, 1); showToast(`Đã bỏ ${sym} khỏi ${label}`, 'info'); }
+          else { state.customLists[key].push(sym); showToast(`Đã thêm ${sym} vào ${label}!`, 'success'); }
+          saveStore();
+          updateCustomTagButtons();
+          enhanceWatchlistUI();
+        };
+        document.getElementById('btnToggleWatchTag')?.addEventListener('click', () => toggleCustomList('watch', 'Canh mua'));
+        document.getElementById('btnToggleLongTag')?.addEventListener('click', () => toggleCustomList('longterm', 'Dài hạn'));
         document.getElementById('btnProPnLSummary')?.addEventListener('click', () => {
           if (typeof openPortfolioModal === 'function') openPortfolioModal();
         });
       }
 
+      function updateCustomTagButtons() {
+        const sym = state.selectedSymbol;
+        const wHas = (state.customLists?.watch || []).includes(sym);
+        const lHas = (state.customLists?.longterm || []).includes(sym);
+        const bw = document.getElementById('btnToggleWatchTag');
+        const bl = document.getElementById('btnToggleLongTag');
+        if (bw) {
+          bw.textContent = wHas ? `✓ Canh mua (${sym})` : '+ Canh mua';
+          bw.className = `px-2 py-0.5 rounded-full border font-semibold ${wHas ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/[0.06] border-white/10 text-slate-300'}`;
+        }
+        if (bl) {
+          bl.textContent = lHas ? `✓ Dài hạn (${sym})` : '+ Dài hạn';
+          bl.className = `px-2 py-0.5 rounded-full border font-semibold ${lHas ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-white/[0.06] border-white/10 text-slate-300'}`;
+        }
+      }
+
+      function escHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
       function updateSessionAndTopPnL() {
+        updateCustomTagButtons();
         const sBadge = document.getElementById('proSessionBadge');
         if (sBadge) {
           const info = getVNSessionInfo();
@@ -4672,7 +4875,7 @@
             <div id="proBreadthBar" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/10 tabular-nums"></div>
             <button type="button" id="btnToggleCompact" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 font-semibold text-slate-200">Siêu gọn</button>
           </div>
-          <div id="proSubTabs" class="flex flex-wrap gap-1 text-[10px]">
+          <div id="proSubTabs" class="flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5 pb-0.5 text-[10px] whitespace-nowrap">
             <button type="button" data-ptab="all" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-cyan-500/20 text-cyan-200 font-semibold">Tất cả</button>
             <button type="button" data-ptab="held" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-slate-300">Đang giữ</button>
             <button type="button" data-ptab="pin" class="pro-tab px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-slate-300">★ Đã ghim</button>
@@ -4726,7 +4929,7 @@
         const longList = (state.customLists && Array.isArray(state.customLists.longterm)) ? state.customLists.longterm : [];
 
         // Build filtered list for sub-tabs + compact view
-        if (state.compactMode || state.customTab !== 'all') {
+        if (state.viewMode !== 'heatmap' && (state.compactMode || state.customTab !== 'all')) {
           let items = state.watchlist.slice();
           if (state.customTab === 'held') items = items.filter(t => state.holdings.some(h => h.symbol === t.symbol));
           else if (state.customTab === 'pin') items = items.filter(t => pinned.includes(t.symbol));
@@ -4766,6 +4969,9 @@
               el.addEventListener('click', (e) => {
                 if (e.target.closest('[data-pin]')) return;
                 state.selectedSymbol = el.dataset.pick;
+                state.hoverIndex = null;
+                state.panOffset = 0;
+                if (window.innerWidth < 1024 && typeof setMobileView === 'function') setMobileView('chart');
                 renderAll();
               });
             });
@@ -4945,8 +5151,9 @@
         });
 
         ['txFilterSym', 'txFilterType'].forEach(id => {
-          document.getElementById(id)?.addEventListener('input', updateTxFilterStats);
-          document.getElementById(id)?.addEventListener('change', updateTxFilterStats);
+          const fn = () => { updateTxFilterStats(); if (typeof renderTxHistory === 'function') renderTxHistory(); };
+          document.getElementById(id)?.addEventListener('input', fn);
+          document.getElementById(id)?.addEventListener('change', fn);
         });
       }
 
@@ -5166,7 +5373,7 @@
         // Tickers
         state.watchlist.forEach(t => {
           if (!term || t.symbol.toLowerCase().includes(term) || String(t.name || '').toLowerCase().includes(term)) {
-            items.push({ kind: t.isIndex ? 'Chỉ số' : 'Mã CP', label: t.symbol, sub: t.name || t.exchange, fn: () => { state.selectedSymbol = t.symbol; renderAll(); } });
+            items.push({ kind: t.isIndex ? 'Chỉ số' : 'Mã CP', label: t.symbol, sub: t.name || t.exchange, fn: () => { state.selectedSymbol = t.symbol; state.hoverIndex = null; state.panOffset = 0; if (window.innerWidth < 1024 && typeof setMobileView === 'function') setMobileView('chart'); renderAll(); } });
           }
         });
         box.innerHTML = items.slice(0, 14).map((it, i) => `
@@ -5308,7 +5515,7 @@
                 <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${se.cls}">${se.label}</span>
                 <span class="text-[10px] text-slate-500 ml-auto">${it.source || ''} ${it.pubDate ? '· ' + it.pubDate : ''}</span>
               </div>
-              <div class="text-xs font-medium text-slate-100 leading-snug">${it.title}</div>
+              <div class="text-xs font-medium text-slate-100 leading-snug">${escHtml(it.title)}</div>
             </a>`;
           }).join('') || '<div class="p-4 text-center text-slate-400">Chưa có tin phù hợp.</div>';
         }
@@ -5393,6 +5600,28 @@
         };
       }
 
+      // CRITICAL FIX: Delegated close handler & backdrop tap-to-close for Pro modals
+      ['modalCmdPalette', 'modalHealth', 'modalNewsImpact'].forEach(mid => {
+        const mEl = document.getElementById(mid);
+        if (!mEl) return;
+        mEl.addEventListener('click', (e) => {
+          if (e.target === mEl || e.target.closest('[data-close="' + mid + '"]')) {
+            closeModal(mid);
+          }
+        });
+      });
+
+      // Sync Esc key for Pro modals too
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          ['modalCmdPalette', 'modalHealth', 'modalNewsImpact'].forEach(mid => {
+            const el = document.getElementById(mid);
+            if (el && !el.classList.contains('hidden')) closeModal(mid);
+          });
+        }
+      });
+
+      window.updateProTopBar = updateSessionAndTopPnL;
       // Initialize Pro Suite
       injectHeaderAndTopBar();
       injectWatchlistProControls();
