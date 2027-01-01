@@ -1234,6 +1234,10 @@
           themeMode: state.themeMode,
           cashBalance: state.cashBalance,
           equityHistory: state.equityHistory,
+          wealthGoal: state.wealthGoal,
+          disciplineStreak: state.disciplineStreak,
+          lastDisciplineDate: state.lastDisciplineDate,
+          dealLessons: state.dealLessons,
           aiHistory: state.aiHistory,
           customLists: state.customLists,
           holdings: state.holdings,
@@ -1371,6 +1375,10 @@
       themeMode: saved?.themeMode || (saved?.theme === 'light' ? 'light' : 'dark'),
       cashBalance: Number(saved?.cashBalance) || 0,
       equityHistory: Array.isArray(saved?.equityHistory) ? saved.equityHistory : [],
+      wealthGoal: Number(saved?.wealthGoal) > 0 ? Number(saved.wealthGoal) : 500000000,
+      disciplineStreak: Number(saved?.disciplineStreak) >= 0 ? Number(saved.disciplineStreak) : 0,
+      lastDisciplineDate: saved?.lastDisciplineDate || '',
+      dealLessons: Array.isArray(saved?.dealLessons) ? saved.dealLessons : [],
       aiHistory: (saved?.aiHistory && typeof saved.aiHistory === 'object') ? saved.aiHistory : {},
       customLists: (saved?.customLists && typeof saved.customLists === 'object') ? saved.customLists : { watch: [], longterm: [] },
       focusMode: false,
@@ -4096,7 +4104,7 @@
       if (type === 'BUY') {
         if (existing) {
           const totalQ = existing.qty + qty;
-          existing.avgPrice = Number(((existing.qty * existing.avgPrice + qty * price) / totalQ).toFixed(2));
+          existing.avgPrice = Number(((existing.qty * existing.avgPrice + qty * price) / totalQ).toFixed(3));
           existing.qty = totalQ;
         } else {
           state.holdings.push({ symbol: sym, qty, avgPrice: price });
@@ -4401,12 +4409,12 @@
       }
       if (type === 'cash') {
         const deduct = val / 1000;
-        h.avgPrice = Math.max(0.01, Number((h.avgPrice - deduct).toFixed(2)));
+        h.avgPrice = Math.max(0.01, Number((h.avgPrice - deduct).toFixed(3)));
         showToast(`Đã trừ cổ tức tiền mặt ${val.toLocaleString('vi-VN')} đ/CP vào giá TB ${sym} → ${h.avgPrice}`, 'success');
       } else {
         const mult = 1 + val / 100;
         h.qty = Math.round(h.qty * mult);
-        h.avgPrice = Math.max(0.01, Number((h.avgPrice / mult).toFixed(2)));
+        h.avgPrice = Math.max(0.01, Number((h.avgPrice / mult).toFixed(3)));
         showToast(`Đã cộng ${val}% cổ tức CP cho ${sym}: ${h.qty.toLocaleString('vi-VN')} CP @ ${h.avgPrice}`, 'success');
       }
       document.getElementById('divValueInput').value = '';
@@ -4582,6 +4590,8 @@
     }
     body.light-theme #proPortfolioExtras > div > div,
     body.light-theme #proPortfolioExtras > div:last-child,
+    body.light-theme #proDisciplineBox .bg-slate-950\/60,
+    body.light-theme #proLessonsList > div,
     body.light-theme #healthList > div,
     body.light-theme #newsList > a,
     body.light-theme #proAIHistoryList details {
@@ -4755,10 +4765,13 @@
             <button type="button" id="btnToggleWatchTag" title="Thêm/bỏ mã đang xem vào tab Canh mua" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-amber-500/20 border border-white/10 text-slate-300 font-semibold">+ Canh mua</button>
             <button type="button" id="btnToggleLongTag" title="Thêm/bỏ mã đang xem vào tab Dài hạn" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-slate-300 font-semibold">+ Dài hạn</button>
           </div>
-          <button type="button" id="btnProPnLSummary" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 tabular-nums transition">
+          <button type="button" id="btnProPnLSummary" class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 py-1 rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-white/10 tabular-nums transition">
             <span class="text-slate-400">NAV:</span><strong id="proNavText" class="text-white">0 đ</strong>
             <span class="text-slate-600">|</span>
-            <span class="text-slate-400">Lãi/Lỗ:</span><strong id="proPnLText" class="text-emerald-400">0 đ (0%)</strong>
+            <span class="text-slate-400">Hôm nay:</span><strong id="proDayDeltaText" class="text-slate-200">0 đ</strong>
+            <span class="text-slate-600">|</span>
+            <span class="text-slate-400">Tổng:</span><strong id="proPnLText" class="text-emerald-400">0 đ (0%)</strong>
+            <span id="proStreakMini" class="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[9px] font-bold">🔥 0 ngày</span>
           </button>
         `;
         hdr.insertAdjacentElement('afterend', bar);
@@ -4829,13 +4842,18 @@
           sBadge.className = `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-semibold ${info.cls}`;
           sBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${info.dot}"></span>${info.label}`;
         }
-        // #31 & #40 NAV + Cash Balance
-        let cost = 0, val = 0;
+        // #31 & #40 NAV + Cash Balance (đồng bộ công thức phí/thuế 0.15% mua, 0.15% bán + 0.1% thuế)
+        let cost = 0, val = 0, dayDelta = 0;
         (state.holdings || []).forEach(h => {
           const t = state.watchlist.find(w => w.symbol === h.symbol);
-          const cur = (t && t.bars?.length) ? t.bars[t.bars.length - 1].c : h.avgPrice;
-          cost += h.qty * h.avgPrice * 1000;
-          val += h.qty * cur * 1000;
+          const bars = (t && Array.isArray(t.bars)) ? t.bars : [];
+          const cur = bars.length ? bars[bars.length - 1].c : h.avgPrice;
+          const prev = bars.length > 1 ? bars[bars.length - 2].c : cur;
+          const grossCost = h.qty * h.avgPrice * 1000;
+          const grossVal = h.qty * cur * 1000;
+          cost += state.netFeeMode ? grossCost * 1.0015 : grossCost;
+          val += state.netFeeMode ? grossVal * (1 - 0.0025) : grossVal;
+          dayDelta += h.qty * (cur - prev) * 1000;
         });
         const cash = Number(state.cashBalance) || 0;
         const nav = val + cash;
@@ -4855,12 +4873,19 @@
         }
 
         const navEl = document.getElementById('proNavText');
+        const ddEl = document.getElementById('proDayDeltaText');
         const pnlEl = document.getElementById('proPnLText');
+        const skMini = document.getElementById('proStreakMini');
         if (navEl) navEl.textContent = fmtVNDPlain(nav);
+        if (ddEl) {
+          ddEl.textContent = fmtVND(dayDelta);
+          ddEl.className = dayDelta > 0 ? 'text-emerald-400' : (dayDelta < 0 ? 'text-rose-400' : 'text-slate-300');
+        }
         if (pnlEl) {
           pnlEl.textContent = `${fmtVND(pnl)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
           pnlEl.className = pnl > 0 ? 'text-emerald-400' : (pnl < 0 ? 'text-rose-400' : 'text-slate-200');
         }
+        if (skMini) skMini.textContent = `🔥 ${state.disciplineStreak || 0} ngày`;
       }
 
       // ---------- #11 Compact Mode, #12 Pin, #18 Sub-tabs, #19 Breadth Counter ----------
@@ -5112,7 +5137,94 @@
             <div id="proTxFilteredSummary" class="text-[10px] text-slate-400"></div>
           </div>
         `;
+        // Discipline & Motivation Module
+        const disc = document.createElement('div');
+        disc.id = 'proDisciplineBox';
+        disc.className = 'mt-3 space-y-3 text-xs';
+        disc.innerHTML = `
+          <div id="proPsychAlert" class="hidden rounded-xl p-3 border text-xs leading-relaxed"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="rounded-xl p-3 bg-slate-950/60 border border-emerald-500/25 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-emerald-300">🎯 Mục tiêu tích sản (NAV)</span>
+                <span id="proGoalPct" class="text-[10px] font-bold text-emerald-200 tabular-nums">0%</span>
+              </div>
+              <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                <div id="proGoalBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div id="proGoalRemain" class="text-[10px] text-slate-400 tabular-nums"></div>
+              <div class="flex gap-1.5">
+                <input id="proGoalInput" type="number" step="10000000" placeholder="VD: 500000000" class="flex-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px] tabular-nums" />
+                <button type="button" id="btnSaveGoal" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 font-semibold text-[11px]">Lưu</button>
+              </div>
+            </div>
+            <div class="rounded-xl p-3 bg-slate-950/60 border border-amber-500/25 flex flex-col justify-between gap-2">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-amber-300">🔥 Chuỗi ngày kỷ luật</span>
+                  <strong id="proStreakCount" class="text-lg text-amber-200 tabular-nums">0 ngày</strong>
+                </div>
+                <p id="proStreakMsg" class="text-[10px] text-slate-400 mt-0.5 leading-relaxed">Điểm danh mỗi ngày khi tuân thủ đúng kế hoạch & không FOMO.</p>
+              </div>
+              <button type="button" id="btnCheckinDiscipline" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-[11px] transition">Hôm nay giữ kỷ luật ✓</button>
+            </div>
+          </div>
+          <div class="rounded-xl p-3 bg-slate-950/60 border border-indigo-500/25 space-y-2">
+            <div class="font-semibold text-indigo-200">📝 Nhật ký rút kinh nghiệm sau mỗi deal</div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
+              <input id="lessonSym" type="text" placeholder="Mã (VD: FPT)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px] uppercase" />
+              <select id="lessonRes" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]">
+                <option value="WIN">Deal Lãi</option>
+                <option value="LOSS">Deal Lỗ</option>
+                <option value="EVEN">Hòa vốn</option>
+              </select>
+              <input id="lessonText" type="text" placeholder="Bài học rút ra (VD: chờ test nền MA20)..." class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]" />
+            </div>
+            <button type="button" id="btnSaveLesson" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-semibold text-[11px]">Lưu bài học</button>
+            <div id="proLessonsList" class="space-y-1.5 max-h-40 overflow-y-auto pt-1"></div>
+          </div>
+        `;
+        box.appendChild(disc);
         tableWrap.insertAdjacentElement('afterend', box);
+
+        const gIn = document.getElementById('proGoalInput');
+        if (gIn) gIn.value = state.wealthGoal || 500000000;
+        document.getElementById('btnSaveGoal')?.addEventListener('click', () => {
+          const val = Number(gIn.value);
+          if (!Number.isFinite(val) || val <= 0) return showToast('Nhập mục tiêu tích sản > 0 đ', 'error');
+          state.wealthGoal = Math.round(val);
+          saveStore();
+          updateDisciplineUI();
+          showToast('Đã cập nhật mục tiêu tích sản!', 'success');
+        });
+        document.getElementById('btnCheckinDiscipline')?.addEventListener('click', () => {
+          const today = new Date().toISOString().slice(0, 10);
+          if (state.lastDisciplineDate === today) {
+            return showToast('Hôm nay bạn đã điểm danh kỷ luật rồi — tuyệt vời!', 'info');
+          }
+          const yest = new Date(); yest.setDate(yest.getDate() - 1);
+          const yestIso = yest.toISOString().slice(0, 10);
+          state.disciplineStreak = (state.lastDisciplineDate === yestIso) ? (state.disciplineStreak + 1) : 1;
+          state.lastDisciplineDate = today;
+          saveStore();
+          updateDisciplineUI();
+          updateSessionAndTopPnL();
+          showToast(`Chúc mừng! Chuỗi kỷ luật đạt ${state.disciplineStreak} ngày 🔥`, 'success');
+        });
+        document.getElementById('btnSaveLesson')?.addEventListener('click', () => {
+          const sym = (document.getElementById('lessonSym')?.value || '').trim().toUpperCase();
+          const res = document.getElementById('lessonRes')?.value || 'WIN';
+          const text = (document.getElementById('lessonText')?.value || '').trim();
+          if (!sym || !text) return showToast('Nhập đủ Mã và Bài học rút ra', 'error');
+          if (!Array.isArray(state.dealLessons)) state.dealLessons = [];
+          state.dealLessons.unshift({ sym, res, text, date: new Date().toISOString().slice(0, 10) });
+          state.dealLessons = state.dealLessons.slice(0, 40);
+          document.getElementById('lessonSym').value = '';
+          document.getElementById('lessonText').value = '';
+          saveStore();
+          updateDisciplineUI();
+          showToast(`Đã lưu bài học sau deal ${sym}!`, 'success');
+        });
 
         const cashIn = document.getElementById('proCashInput');
         if (cashIn) cashIn.value = state.cashBalance || '';
@@ -5130,6 +5242,7 @@
           const rows = [['Loai', 'Ma', 'SoLuong', 'Gia(nghin_d)', 'Ngay', 'Tag']];
           (state.holdings || []).forEach(h => rows.push(['NAM_GIU', h.symbol, h.qty, h.avgPrice, new Date().toISOString().slice(0, 10), '']));
           (state.txHistory || []).forEach(tx => rows.push([tx.type, tx.symbol, tx.qty, tx.price, tx.date || '', tx.tag || '']));
+          (state.dealLessons || []).forEach(ls => rows.push(['BAI_HOC_' + ls.res, ls.sym, '', '', ls.date || '', ls.text || '']));
           const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
           const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
           const a = document.createElement('a');
@@ -5255,6 +5368,93 @@
           d.innerHTML = `<div class="h-1 rounded-full bg-white/10 overflow-hidden"><div class="${col} h-full" style="width:${Math.min(100, w).toFixed(0)}%"></div></div><div class="text-[9px] mt-0.5 ${w >= 35 ? 'text-amber-300 font-semibold' : 'text-slate-400'}">Tỷ trọng ${w.toFixed(1)}%${w >= 40 ? ' ⚠ Cao' : ''}</div>`;
           cell.appendChild(d);
         });
+      }
+
+      // ---------- Discipline, Goal Progress, Psych FOMO/SL Alerts & Lessons ----------
+      function updateDisciplineUI() {
+        const goal = Number(state.wealthGoal) || 500000000;
+        let val = 0, totalGross = 0;
+        const warnings = [];
+        (state.holdings || []).forEach(h => {
+          const t = state.watchlist.find(w => w.symbol === h.symbol);
+          const bars = (t && Array.isArray(t.bars)) ? t.bars : [];
+          const cur = bars.length ? bars[bars.length - 1].c : h.avgPrice;
+          const prev = bars.length > 1 ? bars[bars.length - 2].c : cur;
+          const gCost = h.qty * h.avgPrice * 1000;
+          const gVal = h.qty * cur * 1000;
+          const c = state.netFeeMode ? gCost * 1.0015 : gCost;
+          const v = state.netFeeMode ? gVal * (1 - 0.0025) : gVal;
+          const pnlPct = c > 0 ? ((v - c) / c) * 100 : 0;
+          const dayPct = prev > 0 ? ((cur - prev) / prev) * 100 : 0;
+          val += v;
+          totalGross += gVal;
+          if (pnlPct <= -7) warnings.push(`⚠️ <strong>${h.symbol}</strong> đang lỗ <strong>${pnlPct.toFixed(1)}%</strong> — kiểm tra lại kỷ luật cắt lỗ / hỗ trợ!`);
+          if (dayPct >= 5) warnings.push(`🔥 <strong>${h.symbol}</strong> đang tăng nóng <strong>+${dayPct.toFixed(1)}%</strong> phiên này — tránh FOMO mua đuổi!`);
+        });
+        if (totalGross > 0) {
+          (state.holdings || []).forEach(h => {
+            const t = state.watchlist.find(w => w.symbol === h.symbol);
+            const cur = (t && t.bars?.length) ? t.bars[t.bars.length - 1].c : h.avgPrice;
+            const w = ((h.qty * cur * 1000) / totalGross) * 100;
+            if (w >= 40) warnings.push(`📊 <strong>${h.symbol}</strong> đang chiếm <strong>${w.toFixed(1)}%</strong> danh mục cổ phiếu — cân nhắc đa dạng hóa.`);
+          });
+        }
+        const recentFomo = (state.txHistory || []).slice(-10).filter(tx => tx.tag === 'FOMO').length;
+        if (recentFomo > 0) warnings.push(`🧠 Có <strong>${recentFomo}</strong> lệnh gần đây gắn tag <strong>FOMO</strong> — hít thở sâu, bám sát kế hoạch!`);
+
+        const alertEl = document.getElementById('proPsychAlert');
+        if (alertEl) {
+          if (warnings.length) {
+            alertEl.className = 'rounded-xl p-3 border bg-rose-500/10 border-rose-500/30 text-rose-200 text-xs leading-relaxed space-y-1';
+            alertEl.innerHTML = `<div class="font-bold text-rose-300">Cảnh báo tâm lý & Kỷ luật rủi ro</div>` + warnings.map(w => `<div>• ${w}</div>`).join('');
+          } else {
+            alertEl.className = 'hidden';
+          }
+        }
+
+        const nav = val + (Number(state.cashBalance) || 0);
+        const pct = Math.min(100, goal > 0 ? (nav / goal) * 100 : 0);
+        const remain = Math.max(0, goal - nav);
+        const gPct = document.getElementById('proGoalPct');
+        const gBar = document.getElementById('proGoalBar');
+        const gRem = document.getElementById('proGoalRemain');
+        if (gPct) gPct.textContent = `${pct.toFixed(1)}%`;
+        if (gBar) gBar.style.width = `${pct.toFixed(1)}%`;
+        if (gRem) gRem.textContent = remain > 0 ? `NAV ${fmtVNDPlain(nav)} / ${fmtVNDPlain(goal)} · Còn thiếu ${fmtVNDPlain(remain)}` : `🎉 Đã vượt mục tiêu tích sản ${fmtVNDPlain(goal)}!`;
+
+        const skCount = document.getElementById('proStreakCount');
+        const skMsg = document.getElementById('proStreakMsg');
+        const skBtn = document.getElementById('btnCheckinDiscipline');
+        const today = new Date().toISOString().slice(0, 10);
+        const checkedToday = state.lastDisciplineDate === today;
+        if (skCount) skCount.textContent = `${state.disciplineStreak || 0} ngày`;
+        if (skMsg) skMsg.textContent = checkedToday ? 'Bạn đã hoàn thành kỷ luật hôm nay! Giữ vững phong độ.' : 'Điểm danh mỗi ngày khi tuân thủ đúng kế hoạch & không FOMO.';
+        if (skBtn) skBtn.textContent = checkedToday ? 'Đã điểm danh hôm nay ✓' : 'Hôm nay giữ kỷ luật ✓';
+
+        const lBox = document.getElementById('proLessonsList');
+        if (lBox) {
+          const arr = state.dealLessons || [];
+          if (!arr.length) {
+            lBox.innerHTML = '<div class="text-[10px] text-slate-500">Chưa có bài học nào — ghi lại ngắn gọn sau mỗi deal để tiến bộ nhanh hơn!</div>';
+          } else {
+            lBox.innerHTML = arr.map((it, i) => {
+              const badge = it.res === 'WIN' ? 'bg-emerald-500/20 text-emerald-300' : (it.res === 'LOSS' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-500/20 text-slate-300');
+              const lbl = it.res === 'WIN' ? 'Lãi' : (it.res === 'LOSS' ? 'Lỗ' : 'Hòa');
+              return `<div class="flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-white/[0.06]">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 mb-0.5"><strong class="text-white">${escHtml(it.sym)}</strong><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${badge}">${lbl}</span><span class="text-[9px] text-slate-500">${escHtml(it.date)}</span></div>
+                  <div class="text-[11px] text-slate-300 leading-snug">${escHtml(it.text)}</div>
+                </div>
+                <button type="button" data-dellesson="${i}" class="text-slate-500 hover:text-rose-400 text-xs px-1">×</button>
+              </div>`;
+            }).join('');
+            lBox.querySelectorAll('[data-dellesson]').forEach(b => b.addEventListener('click', () => {
+              state.dealLessons.splice(Number(b.dataset.dellesson), 1);
+              saveStore();
+              updateDisciplineUI();
+            }));
+          }
+        }
       }
 
       // ---------- #42 Structured AI Cards, #43 Last 5 History, #44 Follow-up Chat ----------
@@ -5597,6 +5797,7 @@
           updateEquityAndCashUI();
           updateTxFilterStats();
           injectWeightBarsInPortfolio();
+          updateDisciplineUI();
         };
       }
 
