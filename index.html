@@ -4575,6 +4575,8 @@
     }
     body.light-theme #modalCmdPalette > div,
     body.light-theme #modalHealth > div,
+    body.light-theme #modalRiskSuggest > div,
+    body.light-theme #modalRiskSuggest h3,
     body.light-theme #modalNewsImpact > div {
       background: #f8fafc !important;
       color: #0f172a !important;
@@ -4616,6 +4618,7 @@
   <div id="proFloatingBar" aria-label="Phím tắt nhanh">
     <button type="button" id="btnProSearch" title="Tìm nhanh (Cmd/Ctrl+K)" class="bg-slate-900/90 text-cyan-300"><i data-lucide="search" class="w-4 h-4"></i></button>
     <button type="button" id="btnProNews" title="Tin tức & Tác động danh mục" class="bg-indigo-600/90 text-white"><i data-lucide="newspaper" class="w-4 h-4"></i></button>
+    <button type="button" id="btnProSuggest" title="Gợi ý mã theo khẩu vị rủi ro" class="bg-amber-500/90 text-slate-950"><i data-lucide="sparkles" class="w-4 h-4"></i></button>
     <button type="button" id="btnProHealth" title="Kiểm tra kết nối" class="bg-slate-900/90 text-emerald-300"><i data-lucide="activity" class="w-4 h-4"></i></button>
   </div>
 
@@ -4671,6 +4674,75 @@
         </div>
         <div id="newsFilterBar" class="flex flex-wrap gap-1.5"></div>
         <div id="newsList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Risk-Based Stock Suggestion Modal -->
+  <div id="modalRiskSuggest" class="fixed inset-0 z-[66] hidden items-end sm:items-center justify-center bg-black/78 backdrop-blur-sm p-2 sm:p-4">
+    <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-[#0B1220] border border-white/15 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+          <h3 class="font-bold text-sm text-white">Gợi ý mã theo khẩu vị rủi ro</h3>
+        </div>
+        <button type="button" data-close="modalRiskSuggest" class="close-modal p-1 rounded hover:bg-white/10 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-3 sm:p-4 overflow-y-auto space-y-3 text-xs flex-1">
+        <div class="rounded-xl p-3 bg-slate-950/65 border border-white/10 space-y-2.5">
+          <div>
+            <div class="text-[11px] font-semibold text-slate-300 mb-1.5">1. Khẩu vị rủi ro của bạn</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-risk="low" class="risk-pill py-2 px-2 rounded-xl border text-center font-semibold transition bg-emerald-500/15 border-emerald-400/40 text-emerald-200">🛡️ An toàn</button>
+              <button type="button" data-risk="mid" class="risk-pill py-2 px-2 rounded-xl border text-center font-semibold transition bg-cyan-500/20 border-cyan-400/50 text-cyan-200">⚖️ Cân bằng</button>
+              <button type="button" data-risk="high" class="risk-pill py-2 px-2 rounded-xl border text-center font-semibold transition bg-white/[0.04] border-white/10 text-slate-300">🚀 Tăng trưởng</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Nhóm ngành ưu tiên</label>
+              <select id="rsIndustry" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]">
+                <option value="ALL">Tất cả ngành</option>
+                <option value="Ngân hàng">Ngân hàng</option>
+                <option value="Chứng khoán">Chứng khoán</option>
+                <option value="Công nghệ">Công nghệ</option>
+                <option value="Thép / VLXD">Thép / VLXD</option>
+                <option value="Bán lẻ / Tiêu dùng">Bán lẻ / Tiêu dùng</option>
+                <option value="BĐS / KCN">BĐS / KCN</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Giá tối đa (nghìn đ/CP)</label>
+              <input id="rsMaxPrice" type="number" step="5" min="0" placeholder="VD: 80 (0 = không giới hạn)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px] tabular-nums" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Vốn dự kiến / mã (VND)</label>
+              <input id="rsBudget" type="number" step="5000000" min="0" value="30000000" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px] tabular-nums" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-300">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="rsExcludeHeld" type="checkbox" checked class="accent-cyan-400" /> Loại trừ mã đang nắm giữ
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="rsSafeEntry" type="checkbox" checked class="accent-emerald-400" /> Tránh mã quá mua (RSI ≤ 68)
+            </label>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Yêu cầu thêm của bạn (gửi kèm cho AI Gemini lọc sâu)</label>
+            <input id="rsCustomNote" type="text" placeholder="VD: ưu tiên cổ tức tiền mặt đều, nợ vay thấp, thanh khoản cao..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-white text-[11px]" />
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" id="btnRunRiskLocal" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold">Lọc mã phù hợp ngay</button>
+            <button type="button" id="btnRunRiskAI" class="flex-1 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 font-bold">AI Gemini gợi ý mở rộng</button>
+          </div>
+        </div>
+        <div id="rsAIOut" class="hidden rounded-xl p-3 bg-purple-500/10 border border-purple-500/25 space-y-1.5"></div>
+        <div id="rsResults" class="space-y-2"></div>
+        <div class="text-[10px] text-slate-500 leading-relaxed pt-1">
+          * Lưu ý: Kết quả lọc kỹ thuật và AI chỉ mang tính tham khảo, hỗ trợ ra quyết định có kỷ luật — không phải khuyến nghị chắc chắn có lợi nhuận. Luôn kiểm tra thanh khoản, báo cáo tài chính và tuân thủ mức cắt lỗ trước khi đặt lệnh.
+        </div>
       </div>
     </div>
   </div>
@@ -4762,6 +4834,7 @@
             <button type="button" id="btnProThemeCycle" title="Đổi chế độ Tối / OLED / Sáng / Tự động" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold">Tối</button>
             <button type="button" id="btnProFocusMode" title="Chế độ chụp màn hình sạch (Focus Mode)" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold">Focus</button>
             <button type="button" id="btnProNewsInline" class="px-2 py-0.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-200 font-semibold">Tin tức & Tác động</button>
+            <button type="button" id="btnProSuggestInline" class="px-2 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-semibold">Gợi ý mã</button>
             <button type="button" id="btnToggleWatchTag" title="Thêm/bỏ mã đang xem vào tab Canh mua" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-amber-500/20 border border-white/10 text-slate-300 font-semibold">+ Canh mua</button>
             <button type="button" id="btnToggleLongTag" title="Thêm/bỏ mã đang xem vào tab Dài hạn" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-slate-300 font-semibold">+ Dài hạn</button>
           </div>
@@ -5564,6 +5637,7 @@
         // Quick actions
         [
           { label: 'Mở Danh mục & Lãi/Lỗ', sub: 'Quản lý mã nắm giữ, tiền mặt, CSV', fn: () => { if (typeof openPortfolioModal === 'function') openPortfolioModal(); } },
+          { label: 'Gợi ý mã theo khẩu vị rủi ro', sub: 'Lọc theo rủi ro, ngành, giá, vốn & AI', fn: openRiskSuggestModal },
           { label: 'Tin tức thị trường & Tác động', sub: 'Cập nhật tin liên quan danh mục', fn: openNewsModal },
           { label: 'Kiểm tra trạng thái kết nối', sub: 'Sheets · Giá · Gemini · ntfy', fn: openHealthModal },
           { label: 'Đồng bộ giá ngay', sub: 'Lấy dữ liệu mới nhất từ sàn', fn: () => { if (typeof syncFromGAS === 'function') syncFromGAS(); } }
@@ -5801,8 +5875,237 @@
         };
       }
 
+
+      // ---------- Risk-Based Stock Suggestion Engine ----------
+      const RS_UNIVERSE = [
+        { symbol: 'VCB', name: 'Vietcombank', industry: 'Ngân hàng', risk: 'low', exchange: 'HOSE', note: 'Đầu ngành ngân hàng, chất lượng tài sản tốt' },
+        { symbol: 'ACB', name: 'Ngân hàng Á Châu', industry: 'Ngân hàng', risk: 'low', exchange: 'HOSE', note: 'Nợ xấu thấp, cổ tức đều, phù hợp tích sản' },
+        { symbol: 'MBB', name: 'MB Bank', industry: 'Ngân hàng', risk: 'mid', exchange: 'HOSE', note: 'CASA cao, tăng trưởng tín dụng ổn định' },
+        { symbol: 'TCB', name: 'Techcombank', industry: 'Ngân hàng', risk: 'mid', exchange: 'HOSE', note: 'Thanh khoản lớn, nhạy với chu kỳ tín dụng' },
+        { symbol: 'FPT', name: 'FPT Corp', industry: 'Công nghệ', risk: 'low', exchange: 'HOSE', note: 'Tăng trưởng doanh thu bền vững, cổ tức đều' },
+        { symbol: 'CMG', name: 'CMC Corp', industry: 'Công nghệ', risk: 'high', exchange: 'HOSE', note: 'Biên độ biến động cao hơn FPT, hưởng lợi chuyển đổi số' },
+        { symbol: 'MWG', name: 'Thế Giới Di Động', industry: 'Bán lẻ / Tiêu dùng', risk: 'mid', exchange: 'HOSE', note: 'Phục hồi biên lợi nhuận bán lẻ & Bách Hóa Xanh' },
+        { symbol: 'VNM', name: 'Vinamilk', industry: 'Bán lẻ / Tiêu dùng', risk: 'low', exchange: 'HOSE', note: 'Phòng thủ tốt, cổ tức tiền mặt cao đều đặn' },
+        { symbol: 'PNJ', name: 'Vàng bạc Đá quý PNJ', industry: 'Bán lẻ / Tiêu dùng', risk: 'mid', exchange: 'HOSE', note: 'Thương hiệu bán lẻ trang sức dẫn đầu' },
+        { symbol: 'HPG', name: 'Hòa Phát', industry: 'Thép / VLXD', risk: 'mid', exchange: 'HOSE', note: 'Thanh khoản top đầu, hưởng lợi chu kỳ đầu tư công & Dung Quất 2' },
+        { symbol: 'HSG', name: 'Hoa Sen', industry: 'Thép / VLXD', risk: 'high', exchange: 'HOSE', note: 'Tính chu kỳ cao, phù hợp lướt sóng theo dòng tiền' },
+        { symbol: 'SSI', name: 'Chứng khoán SSI', industry: 'Chứng khoán', risk: 'mid', exchange: 'HOSE', note: 'Đầu ngành chứng khoán, beta cao theo VN-Index' },
+        { symbol: 'VCI', name: 'Vietcap', industry: 'Chứng khoán', risk: 'high', exchange: 'HOSE', note: 'Nhạy sóng thị trường, thế mạnh tự doanh & IB' },
+        { symbol: 'HCM', name: 'Chứng khoán TP.HCM', industry: 'Chứng khoán', risk: 'mid', exchange: 'HOSE', note: 'Uy tín khách hàng tổ chức, thanh khoản tốt' },
+        { symbol: 'KDH', name: 'Nhà Khang Điền', industry: 'BĐS / KCN', risk: 'mid', exchange: 'HOSE', note: 'Pháp lý sạch, đòn bẩy an toàn hơn mặt bằng BĐS' },
+        { symbol: 'IDC', name: 'IDICO', industry: 'BĐS / KCN', risk: 'mid', exchange: 'HNX', note: 'Quỹ đất KCN lớn, cổ tức tiền mặt hấp dẫn' }
+      ];
+      let selectedRisk = 'mid';
+
+      function syncRiskPills() {
+        document.querySelectorAll('.risk-pill').forEach(btn => {
+          const act = btn.dataset.risk === selectedRisk;
+          const col = btn.dataset.risk === 'low' ? 'emerald' : (btn.dataset.risk === 'high' ? 'rose' : 'cyan');
+          btn.className = `risk-pill py-2 px-2 rounded-xl border text-center font-semibold transition ${act ? `bg-${col}-500/20 border-${col}-400/50 text-${col}-200 ring-1 ring-${col}-400/40` : 'bg-white/[0.04] border-white/10 text-slate-300'}`;
+        });
+      }
+
+      function openRiskSuggestModal() {
+        openModal('modalRiskSuggest');
+        syncRiskPills();
+        runRiskLocalScreen();
+      }
+
+      function runRiskLocalScreen() {
+        const resBox = document.getElementById('rsResults');
+        if (!resBox) return;
+        const ind = document.getElementById('rsIndustry')?.value || 'ALL';
+        const maxP = parseFloat(document.getElementById('rsMaxPrice')?.value || '0') || 0;
+        const budget = parseFloat(document.getElementById('rsBudget')?.value || '30000000') || 30000000;
+        const excludeHeld = !!document.getElementById('rsExcludeHeld')?.checked;
+        const safeEntry = !!document.getElementById('rsSafeEntry')?.checked;
+        const heldSet = new Set((state.holdings || []).map(h => h.symbol));
+
+        // Combine Watchlist tickers + RS_UNIVERSE without duplicates
+        const map = {};
+        (state.watchlist || []).forEach(w => {
+          if (w.isIndex) return;
+          const u = RS_UNIVERSE.find(x => x.symbol === w.symbol);
+          map[w.symbol] = {
+            symbol: w.symbol,
+            name: w.name || (u ? u.name : w.symbol),
+            industry: (u ? u.industry : (w.group || 'Khác')),
+            risk: u ? u.risk : 'mid',
+            exchange: w.exchange || 'HOSE',
+            note: u ? u.note : 'Đang có sẵn trong Watchlist của bạn',
+            tickerObj: w
+          };
+        });
+        RS_UNIVERSE.forEach(u => {
+          if (!map[u.symbol]) map[u.symbol] = { ...u, tickerObj: null };
+        });
+
+        const scored = [];
+        Object.values(map).forEach(item => {
+          if (excludeHeld && heldSet.has(item.symbol)) return;
+          if (ind !== 'ALL' && item.industry !== ind) return;
+
+          let fit = 50;
+          const reasons = [];
+          if (item.risk === selectedRisk) { fit += 28; reasons.push(`Đúng nhóm khẩu vị rủi ro`); }
+          else if (selectedRisk === 'mid') { fit += 10; reasons.push(`Có thể kết hợp tỷ trọng vừa phải`); }
+          else if (selectedRisk === 'low' && item.risk === 'high') { fit -= 22; }
+
+          let curPrice = null, rsi = null, score = null, sup = null, res = null, hasLive = false;
+          if (item.tickerObj) {
+            const a = analyzeTicker(item.tickerObj);
+            curPrice = a.last.c;
+            rsi = a.rsi;
+            score = a.score;
+            sup = a.support;
+            res = a.resistance;
+            hasLive = !!item.tickerObj.isLiveData;
+
+            if (maxP > 0 && curPrice > maxP) return;
+            if (safeEntry && rsi > 68) return;
+
+            if (selectedRisk === 'low') {
+              if (rsi >= 38 && rsi <= 62) { fit += 12; reasons.push(`RSI cân bằng (${rsi.toFixed(0)})`); }
+              if (score >= 52) fit += 8;
+            } else if (selectedRisk === 'mid') {
+              if (score >= 56) { fit += 14; reasons.push(`Điểm TA khá (${score}/100)`); }
+              if (a.ma20 && curPrice >= a.ma20 * 0.98) reasons.push(`Giữ nền quanh MA20`);
+            } else {
+              if (score >= 62) { fit += 16; reasons.push(`Xu hướng/động lượng mạnh (${score}/100)`); }
+              if (a.volRatio >= 1.2) { fit += 8; reasons.push(`Dòng tiền vào (${a.volRatio.toFixed(1)}x TB20)`); }
+            }
+          } else {
+            reasons.push(item.note);
+          }
+
+          fit = Math.max(25, Math.min(98, fit));
+          scored.push({ ...item, fit, curPrice, rsi, score, sup, res, hasLive, reasons });
+        });
+
+        scored.sort((a, b) => b.fit - a.fit);
+        if (!scored.length) {
+          resBox.innerHTML = '<div class="p-4 text-center text-slate-400 rounded-xl bg-slate-950/60 border border-white/10">Không có mã nào khớp bộ lọc hiện tại — thử nới giá tối đa hoặc chọn “Tất cả ngành”.</div>';
+          return;
+        }
+
+        resBox.innerHTML = scored.slice(0, 8).map(it => {
+          const lots = (it.curPrice && it.curPrice > 0) ? Math.floor((budget / (it.curPrice * 1000)) / 100) * 100 : 0;
+          const estVal = lots > 0 ? lots * it.curPrice * 1000 : 0;
+          const inWL = state.watchlist.some(w => w.symbol === it.symbol);
+          const rBadge = it.risk === 'low' ? 'bg-emerald-500/15 text-emerald-300' : (it.risk === 'high' ? 'bg-rose-500/15 text-rose-300' : 'bg-cyan-500/15 text-cyan-300');
+          const rLbl = it.risk === 'low' ? 'An toàn' : (it.risk === 'high' ? 'Tăng trưởng' : 'Cân bằng');
+          const stopHint = it.sup ? (it.sup * 0.985).toFixed(2) : null;
+          return `<div class="rounded-xl p-3 bg-slate-900/75 border border-white/[0.08] space-y-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <strong class="text-sm text-white">${it.symbol}</strong>
+                  <span class="text-[10px] text-slate-400">${escHtml(it.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${rBadge}">${rLbl}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] text-slate-300">${escHtml(it.industry)}</span>
+                </div>
+                <div class="text-[10px] text-slate-300 mt-1">${it.reasons.join(' · ')}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs font-extrabold text-amber-300 tabular-nums">Phù hợp ${it.fit}%</div>
+                ${it.curPrice ? `<div class="text-[10px] text-slate-300 tabular-nums">Giá ${fmtPrice(it.curPrice, false)}${it.hasLive ? '' : ' (mẫu)'}</div>` : `<div class="text-[10px] text-slate-500">Chưa trong Watchlist</div>`}
+              </div>
+            </div>
+            ${it.curPrice ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] tabular-nums">
+              <div class="rounded-lg bg-slate-950/60 px-2 py-1"><span class="text-slate-400">TA / RSI:</span> <strong class="text-white">${it.score} / ${it.rsi.toFixed(0)}</strong></div>
+              <div class="rounded-lg bg-slate-950/60 px-2 py-1"><span class="text-slate-400">Hỗ trợ:</span> <strong class="text-emerald-300">${fmtPrice(it.sup, false)}</strong></div>
+              <div class="rounded-lg bg-slate-950/60 px-2 py-1"><span class="text-slate-400">Cắt lỗ ref:</span> <strong class="text-rose-300">${stopHint}</strong></div>
+              <div class="rounded-lg bg-slate-950/60 px-2 py-1"><span class="text-slate-400">Gợi ý lô 100:</span> <strong class="text-cyan-300">${lots > 0 ? lots.toLocaleString('vi-VN') + ' CP' : '—'}</strong></div>
+            </div>` : ''}
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              ${inWL
+                ? `<button type="button" data-rsview="${it.symbol}" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold text-[10px]">Xem biểu đồ</button>`
+                : `<button type="button" data-rsadd="${it.symbol}" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-semibold text-[10px]">+ Thêm Watchlist & Đồng bộ</button>`
+              }
+              <button type="button" data-rswatch="${it.symbol}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 font-semibold text-[10px]">+ Canh mua</button>
+              ${estVal > 0 ? `<span class="text-[10px] text-slate-400 self-center ml-auto tabular-nums">Ước tính: ${fmtVNDPlain(estVal)}</span>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+
+        resBox.querySelectorAll('[data-rsview]').forEach(b => b.addEventListener('click', () => {
+          state.selectedSymbol = b.dataset.rsview;
+          state.hoverIndex = null;
+          state.panOffset = 0;
+          closeModal('modalRiskSuggest');
+          if (window.innerWidth < 1024 && typeof setMobileView === 'function') setMobileView('chart');
+          renderAll();
+        }));
+        resBox.querySelectorAll('[data-rsadd]').forEach(b => b.addEventListener('click', () => {
+          const sym = b.dataset.rsadd;
+          const u = RS_UNIVERSE.find(x => x.symbol === sym);
+          if (!state.watchlist.some(w => w.symbol === sym)) {
+            state.watchlist.push(buildSampleTicker({ symbol: sym, exchange: u?.exchange || 'HOSE', name: u?.name || sym, group: u?.industry || 'Khác', isIndex: false }));
+            saveStore();
+            renderAll();
+            showToast(`Đã thêm ${sym} vào Watchlist — đang đồng bộ giá thật!`, 'success');
+            if (state.gasUrl) syncFromGAS();
+            runRiskLocalScreen();
+          }
+        }));
+        resBox.querySelectorAll('[data-rswatch]').forEach(b => b.addEventListener('click', () => {
+          const sym = b.dataset.rswatch;
+          if (!state.customLists) state.customLists = { watch: [], longterm: [] };
+          if (!Array.isArray(state.customLists.watch)) state.customLists.watch = [];
+          if (!state.customLists.watch.includes(sym)) state.customLists.watch.push(sym);
+          saveStore();
+          showToast(`Đã đưa ${sym} vào danh sách Canh mua!`, 'success');
+        }));
+      }
+
+      async function runRiskAIScreen() {
+        const out = document.getElementById('rsAIOut');
+        if (!out) return;
+        out.classList.remove('hidden');
+        out.innerHTML = '<div class="sk-shimmer h-24 w-full"></div>';
+        const payload = {
+          riskProfile: selectedRisk === 'low' ? 'An toàn / Phòng thủ' : (selectedRisk === 'high' ? 'Tăng trưởng / Mạo hiểm vừa' : 'Cân bằng'),
+          industry: document.getElementById('rsIndustry')?.value || 'Tất cả ngành',
+          maxPriceK: Number(document.getElementById('rsMaxPrice')?.value || 0),
+          budgetVND: Number(document.getElementById('rsBudget')?.value || 30000000),
+          excludeHeld: !!document.getElementById('rsExcludeHeld')?.checked,
+          safeEntryOnly: !!document.getElementById('rsSafeEntry')?.checked,
+          customRequirements: (document.getElementById('rsCustomNote')?.value || '').trim(),
+          currentHoldings: (state.holdings || []).map(h => h.symbol)
+        };
+        try {
+          const res = await fetch(state.gasUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'aiRiskSuggest', payload })
+          });
+          const d = await res.json();
+          if (d?.ok && d.analysis) {
+            out.innerHTML = `<div class="text-[10px] font-bold text-purple-300 mb-1">Gemini · Gợi ý mã chứng khoán VN theo hồ sơ rủi ro</div>` + formatAICards(d.analysis);
+          } else {
+            out.innerHTML = `<div class="ai-card ai-card-risk">Chưa gọi được AI gợi ý mở rộng: ${escHtml(d?.error || 'hãy cập nhật Code.gs mới có aiRiskSuggest')}</div>`;
+          }
+        } catch (e) {
+          out.innerHTML = '<div class="ai-card ai-card-risk">Lỗi mạng khi gọi AI Gemini.</div>';
+        }
+      }
+
+      document.getElementById('btnProSuggest')?.addEventListener('click', openRiskSuggestModal);
+      document.getElementById('btnProSuggestInline')?.addEventListener('click', openRiskSuggestModal);
+      document.querySelectorAll('.risk-pill').forEach(btn => btn.addEventListener('click', () => {
+        selectedRisk = btn.dataset.risk;
+        syncRiskPills();
+        runRiskLocalScreen();
+      }));
+      document.getElementById('btnRunRiskLocal')?.addEventListener('click', runRiskLocalScreen);
+      document.getElementById('btnRunRiskAI')?.addEventListener('click', runRiskAIScreen);
+      ['rsIndustry', 'rsMaxPrice', 'rsBudget', 'rsExcludeHeld', 'rsSafeEntry'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', runRiskLocalScreen);
+      });
+
       // CRITICAL FIX: Delegated close handler & backdrop tap-to-close for Pro modals
-      ['modalCmdPalette', 'modalHealth', 'modalNewsImpact'].forEach(mid => {
+      ['modalCmdPalette', 'modalHealth', 'modalNewsImpact', 'modalRiskSuggest'].forEach(mid => {
         const mEl = document.getElementById(mid);
         if (!mEl) return;
         mEl.addEventListener('click', (e) => {
@@ -5815,7 +6118,7 @@
       // Sync Esc key for Pro modals too
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          ['modalCmdPalette', 'modalHealth', 'modalNewsImpact'].forEach(mid => {
+          ['modalCmdPalette', 'modalHealth', 'modalNewsImpact', 'modalRiskSuggest'].forEach(mid => {
             const el = document.getElementById(mid);
             if (el && !el.classList.contains('hidden')) closeModal(mid);
           });
